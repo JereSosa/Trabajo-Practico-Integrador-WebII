@@ -6,7 +6,8 @@
   "main": "app.js",
   "scripts": {
     "start": "node app.js",
-    "dev": "node --watch app.js"
+    "dev": "node --watch app.js",
+    "migrar": "node scripts/migrar.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

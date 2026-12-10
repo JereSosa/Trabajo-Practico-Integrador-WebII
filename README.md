@@ -67,6 +67,17 @@ respaldo/hospital.sql   Script de la base de datos
 
 Las sesiones se guardan en la tabla `sesiones` de PostgreSQL (se crea sola al iniciar la aplicación), de modo que funcionan también en Vercel, donde no hay memoria compartida entre instancias.
 
+## Migraciones
+
+Los cambios de esquema y de datos viven en `migraciones/*.sql` y se aplican en orden por nombre. El runner (`scripts/migrar.js`) guarda las ya aplicadas en la tabla `migraciones_aplicadas` y corre cada archivo en su propia transacción, por lo que es seguro ejecutarlo varias veces.
+
+- **Local / desarrollo** (usa `DATABASE_URL`): `pnpm run migrar` (o `node scripts/migrar.js`).
+- **Producción** (usa `DATABASE_URL_PRODUCCION`):
+  1. `node scripts/migrar.js --produccion` es un simulacro: lista las migraciones pendientes y no escribe nada.
+  2. Revisar la lista y, recién entonces, aplicarlas con `node scripts/migrar.js --produccion --confirmar`.
+
+Para agregar un cambio, crear el siguiente archivo numerado (por ejemplo `003_descripcion.sql`); no se editan las migraciones ya aplicadas.
+
 ## Roles y flujo para probar
 
 - **Paciente:** registrarse desde "Ingresar" > "Regístrate", iniciar sesión y sacar un turno en `/turno`.
