@@ -92,6 +92,18 @@ Para agregar un cambio, crear el siguiente archivo numerado (por ejemplo `003_de
 - **Dar de alta:** el médico abre una cama ocupada en `/habitaciones` y usa "Dar de alta" (tipo de alta, diagnóstico final, indicaciones, receta y seguimiento). En una sola transacción se registra el alta en `historial_clinico`, se cierra la internación (y la emergencia, si la hubo) y la cama pasa a "higienizando". Una cama con internación activa no se libera desde el formulario de edición.
 - **Historial clínico (`/historial`, solo médicos):** listado de altas con búsqueda por nombre o DNI (`?q=`) y detalle en `/historial/:id`: datos del paciente, ingreso, quién lo internó, quién lo derivó (con especialidad y motivo), alta, médico de alta y duración de la estadía. Se lee desde la vista `vista_historial_clinico` (migración 004).
 
+## Ficha de internación
+
+`GET /internaciones/:id` (solo médicos; se llega con "Ver ficha" desde la cama ocupada en `/habitaciones` o desde `/historial/:id`) reúne todo lo clínico de una estadía:
+
+- **Datos:** paciente con contacto de emergencia, ingreso (origen, motivo, cama, quién internó, derivación) y **antecedentes** estructurados (enfermedades previas, cirugías, alergias, medicación habitual y familiares), que se guardan por paciente (`POST /internaciones/:id/antecedentes`, alta o actualización).
+- **Enfermería:** varias evaluaciones por internación con presión arterial, frecuencia cardíaca y respiratoria, temperatura, saturación (opcional), aspecto general, síntomas y plan de cuidados (`POST /internaciones/:id/enfermeria`). Los rangos se validan en el servidor y con CHECK en la base.
+- **Médica:** evaluaciones periódicas con diagnóstico, plan de tratamiento y observaciones (`POST /internaciones/:id/evaluacion-medica`).
+- **Estudios:** se solicitan (`POST /internaciones/:id/estudios`), se les carga el resultado (`POST /estudios/:id/resultado`) o se cancelan (`POST /estudios/:id/cancelar`).
+- **Medicación:** se indica con dosis, vía y frecuencia (`POST /internaciones/:id/medicaciones`) y se suspende (`POST /medicaciones/:id/suspender`); para ajustar una dosis se suspende y se indica la nueva.
+
+Solo una internación activa admite registros nuevos: al dar el alta la ficha pasa a solo lectura y el detalle del historial (`/historial/:id`) muestra las mismas secciones. Tablas en las migraciones 006 y 007.
+
 ## Portal del paciente y agenda de turnos
 
 Al iniciar sesión, el paciente entra a `/mis-turnos`. Rutas (solo rol paciente):
@@ -99,7 +111,7 @@ Al iniciar sesión, el paciente entra a `/mis-turnos`. Rutas (solo rol paciente)
 - `GET /turno` y `POST /turno-nuevo`: pedir un turno con fecha y hora futuras, especialidad y motivo. Se puede tener más de un turno pendiente.
 - `GET /mis-turnos`: turnos propios (pendientes primero), con estado y "Atendido por Dr. X" cuando corresponde. `POST /mis-turnos/:id/cancelar` cancela un turno propio que siga pendiente.
 - `GET /mi-perfil` y `POST /mi-perfil`: datos personales de solo lectura y edición de los datos de contacto (teléfono, dirección, contacto de emergencia y obra social). El email, el DNI, el sexo, la fecha de nacimiento y el tipo de sangre no se editan desde acá.
-- `GET /mi-historial`: internaciones, altas (diagnóstico, indicaciones, receta, seguimiento y médico), derivaciones y turnos atendidos. La sección de estudios queda como marcador hasta que existan.
+- `GET /mi-historial`: internaciones, altas (diagnóstico, indicaciones, receta, seguimiento y médico), derivaciones y turnos atendidos. Además muestra los estudios propios (tipo, estado, resultado solo si ya se realizó, quién lo solicitó y fechas) y, por internación, los médicos que te atendieron (los que hicieron evaluaciones médicas y el que dio el alta). Cada paciente ve solo sus datos.
 
 Para los médicos:
 

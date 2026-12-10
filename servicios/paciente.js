@@ -41,7 +41,7 @@ async function obtenerPerfil(client, pacienteId) {
   return rows[0] || null;
 }
 
-// Todo lo que el paciente puede ver de su historia: internaciones, altas, derivaciones y turnos atendidos
+// Todo lo que el paciente puede ver de su historia: internaciones (con sus médicos), altas, estudios, derivaciones y turnos atendidos
 async function obtenerHistorial(client, pacienteId) {
   const internaciones = await client.query(
     `SELECT i.id, i.fecha_ingreso, i.fecha_egreso, i.origen, i.motivo, i.estado, i.cama_id,
@@ -83,8 +83,42 @@ async function obtenerHistorial(client, pacienteId) {
     [pacienteId]
   );
 
+  // Estudios propios: el resultado solo se muestra cuando el estudio está realizado
+  const estudios = await client.query(
+    `SELECT e.id, e.internacion_id, e.tipo, e.descripcion, e.estado, e.solicitado_en, e.realizado_en,
+            CASE WHEN e.estado = 'realizado' THEN e.resultado END AS resultado,
+            m.nombre AS medico, m.especialidad AS medico_especialidad
+     FROM estudios e
+     JOIN internaciones i ON i.id = e.internacion_id
+     JOIN medicos m ON m.id = e.solicitado_por
+     WHERE i.paciente_id = $1
+     ORDER BY e.solicitado_en DESC, e.id DESC`,
+    [pacienteId]
+  );
+
+  // Médicos que atendieron cada internación: quienes evaluaron más el que dio el alta (sin repetir)
+  const atendieron = await client.query(
+    `SELECT i.id AS internacion_id, m.id, m.nombre, m.especialidad
+     FROM internaciones i
+     JOIN evaluaciones_medicas em ON em.internacion_id = i.id
+     JOIN medicos m ON m.id = em.medico_id
+     WHERE i.paciente_id = $1
+     UNION
+     SELECT i.id, m.id, m.nombre, m.especialidad
+     FROM internaciones i
+     JOIN historial_clinico hc ON hc.internacion_id = i.id
+     JOIN medicos m ON m.id = hc.medico_alta_id
+     WHERE i.paciente_id = $1
+     ORDER BY 1, 3`,
+    [pacienteId]
+  );
+  for (const i of internaciones.rows) {
+    i.medicos = atendieron.rows.filter(a => a.internacion_id === i.id);
+  }
+
   return {
     internaciones: internaciones.rows,
+    estudios: estudios.rows,
     altas: altas.rows,
     derivaciones: derivaciones.rows,
     turnosAtendidos: turnos.rows

@@ -3,6 +3,7 @@ const pool = require('../configuracion/conexionBD');
 const { soloPaciente } = require('../middlewares/auth');
 const paciente = require('../servicios/paciente');
 const { formatearFecha } = require('../servicios/formato');
+const { TIPOS_ESTUDIO, ESTADOS_ESTUDIO } = require('../servicios/tratamientos');
 
 const router = express.Router();
 
@@ -60,6 +61,8 @@ router.get('/mi-historial', soloPaciente, async (req, res, next) => {
       tiposAlta: TIPOS_ALTA,
       origenes: ORIGENES,
       estadosInternacion: ESTADOS_INTERNACION,
+      tiposEstudio: TIPOS_ESTUDIO,
+      estadosEstudio: ESTADOS_ESTUDIO,
       formatearFecha,
       showSidebar: false
     });

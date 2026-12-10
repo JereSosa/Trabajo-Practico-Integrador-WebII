@@ -23,6 +23,7 @@ block contenido
             th.px-4.py-2 Motivo
             th.px-4.py-2 Ubicación
             th.px-4.py-2 Internado por
+            th.px-4.py-2 Médicos que te atendieron
             th.px-4.py-2 Estado
         tbody
           each i in internaciones
@@ -33,6 +34,7 @@ block contenido
               td.px-4.py-2= i.motivo
               td.px-4.py-2 #{i.ala} – #{i.habitacion}#{i.cama_id ? ' – Cama ' + i.cama_id : ''}
               td.px-4.py-2= i.medico_ingreso ? 'Dr. ' + i.medico_ingreso : '–'
+              td.px-4.py-2= i.medicos.length ? i.medicos.map(m => 'Dr. ' + m.nombre + (m.especialidad ? ' (' + m.especialidad + ')' : '')).join(', ') : '–'
               td.px-4.py-2= estadosInternacion[i.estado] || i.estado
     else
       p.text-gray-300 No tenés internaciones registradas.
@@ -94,7 +96,28 @@ block contenido
     else
       p.text-gray-300 Todavía no te atendieron en ningún turno.
 
-  //- Los estudios se cargan en una etapa posterior (todavía no existe su tabla)
   section.bg-gray-800.rounded-xl.p-6.shadow-lg
     h2.text-xl.font-bold.mb-4.text-blue-300 Estudios
-    p.text-gray-300 Todavía no hay estudios registrados.
+    if estudios.length
+      table.table-auto.w-full.text-sm.text-left.text-white.border
+        thead
+          tr.bg-gray-700
+            th.px-4.py-2 Tipo
+            th.px-4.py-2 Descripción
+            th.px-4.py-2 Estado
+            th.px-4.py-2 Resultado
+            th.px-4.py-2 Solicitado por
+            th.px-4.py-2 Solicitado
+            th.px-4.py-2 Realizado
+        tbody
+          each e in estudios
+            tr.border-t
+              td.px-4.py-2= tiposEstudio[e.tipo] || e.tipo
+              td.px-4.py-2.whitespace-pre-line= e.descripcion
+              td.px-4.py-2= estadosEstudio[e.estado] || e.estado
+              td.px-4.py-2.whitespace-pre-line= e.resultado || '–'
+              td.px-4.py-2 Dr. #{e.medico}#{e.medico_especialidad ? ' (' + e.medico_especialidad + ')' : ''}
+              td.px-4.py-2= formatearFecha(e.solicitado_en)
+              td.px-4.py-2= e.realizado_en ? formatearFecha(e.realizado_en) : '–'
+    else
+      p.text-gray-300 Todavía no tenés estudios registrados.

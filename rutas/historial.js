@@ -1,6 +1,8 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
 const { soloDoctor } = require('../middlewares/auth');
+const internaciones = require('../servicios/internaciones');
+const tratamientos = require('../servicios/tratamientos');
 
 const router = express.Router();
 
@@ -71,7 +73,19 @@ router.get('/historial/:id', soloDoctor, async (req, res, next) => {
     // Sin registro: sigue al 404 general
     if (!rows[0]) return next();
 
-    res.render('historial/detalle', { registro: rows[0], ...ayudas, showSidebar: false });
+    const internacionId = rows[0].internacion_id;
+    res.render('historial/detalle', {
+      registro: rows[0],
+      evaluacionesEnfermeria: await internaciones.listarEvaluacionesEnfermeria(pool, internacionId),
+      evaluacionesMedicas: await internaciones.listarEvaluacionesMedicas(pool, internacionId),
+      estudios: await tratamientos.listarEstudios(pool, internacionId),
+      medicaciones: await tratamientos.listarMedicaciones(pool, internacionId),
+      tiposEstudio: tratamientos.TIPOS_ESTUDIO,
+      estadosEstudio: tratamientos.ESTADOS_ESTUDIO,
+      vias: tratamientos.VIAS,
+      ...ayudas,
+      showSidebar: false
+    });
   } catch (err) {
     next(err);
   }
