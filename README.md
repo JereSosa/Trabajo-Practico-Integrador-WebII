@@ -18,6 +18,7 @@ Gestión de pacientes: turnos, derivaciones, internaciones y emergencias.
 Administración visual de alas, habitaciones y camas.
 Asignación de pacientes a camas con validaciones por sexo, estado de cama y tipo de sala.
 Alta y baja de habitaciones, camas y pacientes.
+Tres roles de personal (médico, enfermero y admisión) con permisos distintos, más el portal del paciente.
 Formularios conectados, datos prellenados, y vistas renderizadas en Pug.
 
 Para este proyecto se necesita
@@ -38,24 +39,38 @@ Instalación y configuración
 | `CODIGO_REGISTRO_STAFF` | Código para registrar personal médico | `SOYMEDICO2024` |
 | `PUERTO` | Puerto local del servidor | `3000` |
 
-Crear la base de datos con postgre
-Como lo hice yo: 1) haber instalado postgreSQL
-2) crear una terminal de bash en vscode
-3) usar el siguiente comando para la creacion de base de datos y funcionamiento de la aplicacion:
-A) psql -U postgres -d his_db -f hospital.sql
-B) te deberia preguntrar tu contraseña de postgres y cargarte la base de datos
+## Restaurar la base
 
-una vez terminado en una nueva terminal bash ejecutar el comando:
-npm start (o npm run dev para recargar al guardar) y entrar a la primera pagina http://localhost:3000/inicio
+El respaldo `hospital.sql` (en la raíz) crea todo el esquema (tablas, claves foráneas, CHECK, índices y comentarios) y carga los datos de prueba. Está armado con el esquema original más las migraciones 001 a 010, y las deja registradas en `migraciones_aplicadas`.
+
+1. Crear una base nueva y cargar el respaldo:
+
+       createdb -U postgres his_db
+       psql -U postgres -v ON_ERROR_STOP=1 --single-transaction -d his_db -f hospital.sql
+
+2. Crear el `.env` (ver la tabla de arriba) apuntando a esa base.
+3. Instalar y arrancar: `pnpm install` (o `npm install`) y `pnpm start` (o `npm start`). Abrir http://localhost:3000/inicio.
+
+## Usuarios de prueba
+
+Todos usan la contraseña `Hospital2026`. El personal ingresa por "Ingresar" > pestaña "Personal" y el paciente por la pestaña "Paciente".
+
+| Rol | Usuario / email | Qué puede hacer |
+|---|---|---|
+| Médico | `medico` o `medico@hospital.com` | Todo lo clínico: ficha, evaluación médica, estudios, medicación, alta, derivaciones, historial y agenda (atender y cancelar). También puede admitir y cancelar internaciones. |
+| Enfermero | `enfermero` o `enfermero@hospital.com` | Ver camas y fichas, cargar antecedentes y evaluaciones de enfermería, y marcar como libre una cama que estaba higienizándose. No asigna pacientes. |
+| Admisión | `admision` o `admision@hospital.com` | Admitir por DNI, agenda de turnos (ver y cancelar), habitaciones, camas y alas, pacientes (editar y eliminar), identificar NN, trasladar y cancelar internaciones. No ve lo clínico. |
+| Paciente | `paciente@hospital.com` | Portal del paciente: sacar y cancelar turnos, mi perfil y mi historial. Tiene un turno pendiente cargado. |
+
 ## Estructura del proyecto
 
 ```
 app.js                  Configuración de Express (vistas, sesión, middlewares) y montaje de las rutas
 configuracion/          Conexión a PostgreSQL (conexionBD.js) y store de sesiones (sesionStore.js)
-middlewares/auth.js     Control de acceso por rol: requiereRol, soloDoctor, soloPaciente
+middlewares/auth.js     Control de acceso por rol: requiereRol, soloMedico, soloAdmision, soloPaciente, personal y combinaciones
 rutas/                  Un router por módulo:
   auth.js                 inicio, registro, login, logout y proceso de ingreso
-  turnos.js               turnos: pedido, cancelación del paciente y agenda de los médicos
+  turnos.js               turnos: pedido, cancelación del paciente y agenda del personal
   portal.js               portal del paciente: mi perfil y mi historial
   derivaciones.js         derivaciones médicas
   pacientes.js            pacientes y admisiones
@@ -84,17 +99,17 @@ Para agregar un cambio, crear el siguiente archivo numerado (por ejemplo `003_de
 ## Roles y flujo para probar
 
 - **Paciente:** registrarse desde "Ingresar" > "Regístrate", iniciar sesión y usar el portal del paciente (ver más abajo).
-- **Médico (staff):** registrarse con el código de staff (`CODIGO_REGISTRO_STAFF`) e iniciar sesión. Desde ahí puede usar habitaciones (`/habitaciones`), alas (`/alas`), pacientes (`/pacientes`), admisiones (`/admisiones`), derivaciones (`/derivacion`) e historial clínico (`/historial`).
+- **Personal (médico, enfermero o admisión):** registrarse con el código de personal (`CODIGO_REGISTRO_STAFF`) eligiendo el rol (la especialidad se pide solo a los médicos) o usar los usuarios de prueba. Qué puede hacer cada uno está en "Permisos por rol".
 - **Emergencia (pública):** `/emergencia` no requiere iniciar sesión y asigna una cama libre de la sala de emergencias según el sexo indicado. Crea un paciente NN (sin identificar, "NN-<id>") con su internación activa; la cama queda ocupada por ese paciente.
 
 ## Alta e historial clínico
 
 - **Dar de alta:** el médico abre una cama ocupada en `/habitaciones` y usa "Dar de alta" (tipo de alta, diagnóstico final, indicaciones, receta y seguimiento). En una sola transacción se registra el alta en `historial_clinico`, se cierra la internación (y la emergencia, si la hubo) y la cama pasa a "higienizando". Una cama con internación activa no se libera desde el formulario de edición.
-- **Historial clínico (`/historial`, solo médicos):** listado de altas con búsqueda por nombre o DNI (`?q=`) y detalle en `/historial/:id`: datos del paciente, ingreso, quién lo internó, quién lo derivó (con especialidad y motivo), alta, médico de alta y duración de la estadía. Se lee desde la vista `vista_historial_clinico` (migración 004).
+- **Historial clínico (`/historial`, médicos):** listado de altas con búsqueda por nombre o DNI (`?q=`) y detalle en `/historial/:id`: datos del paciente, ingreso, quién lo internó, quién lo derivó (con especialidad y motivo), alta, médico de alta y duración de la estadía. Se lee desde la vista `vista_historial_clinico` (migración 004).
 
 ## Ficha de internación
 
-`GET /internaciones/:id` (solo médicos; se llega con "Ver ficha" desde la cama ocupada en `/habitaciones` o desde `/historial/:id`) reúne todo lo clínico de una estadía:
+`GET /internaciones/:id` (todo el personal, con acciones según el rol; se llega con "Ver ficha" desde la cama ocupada en `/habitaciones` o desde `/historial/:id`) reúne todo lo clínico de una estadía:
 
 - **Datos:** paciente con contacto de emergencia, ingreso (origen, motivo, cama, quién internó, derivación) y **antecedentes** estructurados (enfermedades previas, cirugías, alergias, medicación habitual y familiares), que se guardan por paciente (`POST /internaciones/:id/antecedentes`, alta o actualización).
 - **Enfermería:** varias evaluaciones por internación con presión arterial, frecuencia cardíaca y respiratoria, temperatura, saturación (opcional), aspecto general, síntomas y plan de cuidados (`POST /internaciones/:id/enfermeria`). Los rangos se validan en el servidor y con CHECK en la base.
@@ -120,11 +135,56 @@ Al iniciar sesión, el paciente entra a `/mis-turnos`. Rutas (solo rol paciente)
 - `GET /mi-perfil` y `POST /mi-perfil`: datos personales de solo lectura y edición de los datos de contacto (teléfono, dirección, contacto de emergencia y obra social). El email, el DNI, el sexo, la fecha de nacimiento y el tipo de sangre no se editan desde acá.
 - `GET /mi-historial`: internaciones, altas (diagnóstico, indicaciones, receta, seguimiento y médico), derivaciones y turnos atendidos. Además muestra los estudios propios (tipo, estado, resultado solo si ya se realizó, quién lo solicitó y fechas) y, por internación, los médicos que te atendieron (los que hicieron evaluaciones médicas y el que dio el alta). Cada paciente ve solo sus datos.
 
-Para los médicos:
+Para el personal:
 
-- `GET /turnos`: agenda de turnos con filtro `?estado=pendiente|atendido|cancelado|todos` (por defecto, pendientes con los de hoy en adelante primero).
-- `POST /turnos/:id/atender`: marca el turno como atendido por el médico de la sesión. `POST /turnos/:id/cancelar`: lo cancela. Ambas solo aplican a turnos pendientes.
+- `GET /turnos` (médico y admisión): agenda de turnos con filtro `?estado=pendiente|atendido|cancelado|todos` (por defecto, pendientes con los de hoy en adelante primero).
+- `POST /turnos/:id/atender` (solo médico): marca el turno como atendido por el médico de la sesión. `POST /turnos/:id/cancelar` (médico y admisión): lo cancela. Ambas solo aplican a turnos pendientes.
 
 Los estados, la fecha pedida y el médico que atendió viven en la tabla `turnos` (migración 005).
 
-Las rutas de cada rol están protegidas: si no se tiene el rol correspondiente, los GET redirigen a `/inicio?error=acceso_denegado` y el resto de los métodos responden 403.
+## Permisos por rol
+
+El control está en el servidor (`middlewares/auth.js`, un middleware por ruta); las vistas solo ocultan lo que el rol no puede usar. Sin el rol correcto, los GET redirigen a `/inicio?error=acceso_denegado` y el resto de los métodos responden 403. Las sesiones viejas con rol `doctor` se tratan como médico.
+
+| Función | Médico | Enfermero | Admisión | Paciente |
+|---|:-:|:-:|:-:|:-:|
+| Ver habitaciones y camas | sí | sí | sí | no |
+| Asignar paciente a una cama | sí | no | sí | no |
+| Marcar libre una cama higienizada | sí | sí | sí | no |
+| Crear/eliminar habitaciones, camas y alas | no | no | sí | no |
+| Ver la ficha de internación | sí | sí | sí | no |
+| Antecedentes y evaluación de enfermería | sí | sí | no | no |
+| Evaluación médica, estudios y medicación | sí | no | no | no |
+| Dar de alta, derivaciones e historial clínico | sí | no | no | no |
+| Admitir, cancelar, identificar NN y trasladar | sí | no | sí | no |
+| Lista de pacientes | sí | no | sí | no |
+| Editar y eliminar pacientes | no | no | sí | no |
+| Agenda: ver y cancelar turnos | sí | no | sí | no |
+| Agenda: atender un turno | sí | no | no | no |
+| Pedir turno, mi perfil, mi historial | no | no | no | sí |
+
+## Endpoints
+
+Entre paréntesis, quién puede usarlos (M = médico, E = enfermero, A = admisión, P = paciente).
+
+- **Públicos:** `GET /inicio`, `POST /login/staff`, `POST /login/paciente`, `POST /registro-staff`, `POST /registro-paciente`, `GET /logout`, `POST /proceso-ingreso`, `GET /emergencia`, `POST /emergencia/asignar`.
+- **Turnos y portal (P):** `GET /turno`, `POST /turno-nuevo`, `GET /mis-turnos`, `POST /mis-turnos/:id/cancelar`, `GET /mi-perfil`, `POST /mi-perfil`, `GET /mi-historial`.
+- **Agenda:** `GET /turnos` (M, A), `POST /turnos/:id/atender` (M), `POST /turnos/:id/cancelar` (M, A).
+- **Pacientes y admisión:** `GET /pacientes` (M, A), `GET /pacientes/:id/editar`, `POST /pacientes/:id` y `POST /pacientes/:id/eliminar` (A), `GET /admisiones` y `POST /admisiones` (M, A).
+- **Habitaciones:** `GET /habitaciones` (M, E, A), `POST /camas/:id/edit` (M, E con restricciones, A), `POST /camas/:id/alta` (M), `POST /habitaciones`, `POST /camas`, `POST /camas/:id/delete`, `GET /alas`, `POST /alas`, `POST /alas/:id/edit` y `POST /alas/:id/delete` (A).
+- **Ficha de internación:** `GET /internaciones/:id` (M, E, A), `POST /internaciones/:id/antecedentes` y `.../enfermeria` (M, E), `.../evaluacion-medica`, `.../estudios`, `.../medicaciones`, `POST /estudios/:id/resultado`, `POST /estudios/:id/cancelar` y `POST /medicaciones/:id/suspender` (M), `.../cancelar`, `.../identificar` y `.../trasladar` (M, A).
+- **Derivaciones e historial (M):** `GET /derivacion`, `POST /derivacion-nuevo`, `GET /historial`, `GET /historial/:id`.
+- **API (M):** `GET /api/pacientes-con-turno`, `GET /test-db`.
+
+## Informe: problemas encontrados y cómo los resolví
+
+- **`.gitignore` mal nombrado:** el archivo no se llamaba como correspondía, así que git subía `node_modules` y el `.env`. Lo renombré y saqué esos archivos del repositorio; las credenciales que habían quedado en el historial hay que rotarlas.
+- **Sesiones que se perdían en Vercel:** las sesiones en memoria no se comparten entre instancias. Las pasé a una tabla de PostgreSQL con un store propio (`configuracion/sesionStore.js`).
+- **Dos bases distintas entre local y Vercel:** los cambios de esquema se habían hecho a mano en una sola. Armé migraciones versionadas (`migraciones/*.sql`) con un runner que registra lo aplicado y hace un simulacro antes de tocar producción.
+- **Rutas sin control de acceso:** cualquiera podía entrar a páginas del personal. Agregué un middleware por rol aplicado en cada ruta, y ahora hay tres roles de personal más el paciente.
+- **XSS en la vista de camas:** se incrustaban datos del paciente sin escapar dentro de un script. Ahora los datos se escapan antes de incrustarlos (`jsonSeguro`) y en el navegador se escriben como texto.
+- **Camas ocupadas sin paciente por las emergencias:** la emergencia dejaba la cama ocupada sin nadie asociado. Ahora crea un paciente NN con su internación, y un CHECK en la base impide una cama `ocupada` sin paciente.
+- **Asignación de camas con condiciones de carrera:** dos personas podían tomar la misma cama a la vez. Uso transacciones con `FOR UPDATE` (y `SKIP LOCKED` al buscar una libre) más índices únicos.
+- **Borrado de pacientes con historia clínica:** se perdían internaciones o fallaba con un error técnico. Ahora se bloquea con un mensaje claro y se ofrece cancelar la internación.
+- **Texto con codificación rota:** había nombres y datos con caracteres ilegibles. Los corregí con una migración de limpieza.
+- **`app.js` de 900 líneas:** estaba todo mezclado. Lo separé en routers por módulo (`rutas/`) y servicios con el SQL reutilizable (`servicios/`).
