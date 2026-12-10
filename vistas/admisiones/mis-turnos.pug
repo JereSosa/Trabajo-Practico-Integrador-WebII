@@ -1,0 +1,48 @@
+extends ../layout
+
+block titulo
+  h1.text-3xl.font-bold.mb-6.text-white.mt-20 Mis turnos
+
+block contenido
+  .flex.gap-3.mb-6
+    a(href="/inicio" class="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded inline-block") ← Volver al inicio
+    a(href="/turno" class="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded inline-block")
+      i.fas.fa-calendar-check.mr-2
+      | Sacar turno
+
+  if turnos.length
+    table.table-auto.w-full.text-sm.text-left.text-white.border
+      thead
+        tr.bg-gray-700
+          th.px-4.py-2 Fecha y hora
+          th.px-4.py-2 Especialidad
+          th.px-4.py-2 Motivo
+          th.px-4.py-2 Estado
+          th.px-4.py-2 Atendido por
+          th.px-4.py-2 Acción
+      tbody
+        each t in turnos
+          tr.border-t
+            td.px-4.py-2= formatearFecha(t.fecha_turno)
+            td.px-4.py-2= t.especialidad || '–'
+            td.px-4.py-2= t.motivo_turno
+            td.px-4.py-2
+              if t.estado === 'pendiente'
+                span.bg-yellow-500.text-gray-900.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
+              else if t.estado === 'atendido'
+                span.bg-green-600.text-white.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
+              else
+                span.bg-gray-500.text-white.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
+            td.px-4.py-2
+              if t.estado === 'atendido'
+                | Dr. #{t.medico}
+                if t.medico_especialidad
+                  span.text-gray-300  (#{t.medico_especialidad})
+              else
+                | –
+            td.px-4.py-2
+              if t.estado === 'pendiente'
+                form(method="post" action=`/mis-turnos/${t.id}/cancelar` onsubmit="return confirm('¿Cancelar este turno?')")
+                  button(type="submit" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-1 px-3 rounded") Cancelar
+  else
+    p.text-white Todavía no sacaste ningún turno.

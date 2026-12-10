@@ -1,14 +1,28 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
 const { soloPaciente } = require('../middlewares/auth');
+const turnos = require('../servicios/turnos');
 
 const router = express.Router();
 
-// Turno de Paciente
+const ESTADOS = { pendiente: 'Pendiente', atendido: 'Atendido', cancelado: 'Cancelado' };
+
+const ZONA = 'America/Argentina/Buenos_Aires';
+
+function formatearFecha(fecha) {
+  return fecha ? new Date(fecha).toLocaleString('es-AR', { timeZone: ZONA, dateStyle: 'short', timeStyle: 'short' }) : '–';
+}
+
+// Formulario para sacar un turno
 router.get("/turno", soloPaciente, async (req, res, next) => {
   try {
     const result = await pool.query('SELECT * FROM pacientes WHERE id = $1', [req.session.usuario.id]);
-    res.render("admisiones/turno", { pacienteSeleccionado: result.rows[0], error: req.query.error });
+    res.render("admisiones/turno", {
+      pacienteSeleccionado: result.rows[0],
+      error: req.query.error,
+      especialidades: turnos.ESPECIALIDADES,
+      minimoTurno: turnos.ahoraLocal()
+    });
   } catch (err) {
     next(err);
   }
@@ -17,91 +31,75 @@ router.get("/turno", soloPaciente, async (req, res, next) => {
 // Convierte cadenas vacías en null para usarlas con COALESCE
 const vacioANull = (v) => (typeof v === 'string' && v.trim() === '' ? null : v);
 
+// Siempre se crea un turno pendiente nuevo: el paciente puede tener varios
 router.post("/turno-nuevo", soloPaciente, async (req, res, next) => {
   const {
     direccion, telefono, contacto_emergencia, fecha_nacimiento,
-    obra_social, sexo, motivo_turno, dni, tipo_sangre
+    obra_social, sexo, dni, tipo_sangre
   } = req.body;
   const pacienteId = req.session.usuario.id;
 
+  const datos = turnos.validarTurno(req.body);
+  if (datos.error) return res.redirect(`/turno?error=${encodeURIComponent(datos.error)}`);
+
   try {
-    // Completa solo los datos que le faltan al paciente de la sesión
-    await pool.query(
-      `UPDATE pacientes SET
-         dni = COALESCE(dni, $1),
-         tipo_sangre = COALESCE(tipo_sangre, $2),
-         direccion = COALESCE(direccion, $3),
-         contacto_emergencia = COALESCE(contacto_emergencia, $4),
-         fecha_nacimiento = COALESCE(fecha_nacimiento, $5),
-         obra_social = COALESCE(obra_social, $6),
-         telefono = COALESCE(telefono, $7),
-         sexo = COALESCE(sexo, $8)
-       WHERE id = $9`,
-      [
-        vacioANull(dni), vacioANull(tipo_sangre), vacioANull(direccion),
-        vacioANull(contacto_emergencia), vacioANull(fecha_nacimiento),
-        vacioANull(obra_social), vacioANull(telefono), vacioANull(sexo),
-        pacienteId
-      ]
-    );
+    await pool.enTransaccion(async (client) => {
+      // Completa solo los datos que le faltan al paciente de la sesión
+      await client.query(
+        `UPDATE pacientes SET
+           dni = COALESCE(dni, $1),
+           tipo_sangre = COALESCE(tipo_sangre, $2),
+           direccion = COALESCE(direccion, $3),
+           contacto_emergencia = COALESCE(contacto_emergencia, $4),
+           fecha_nacimiento = COALESCE(fecha_nacimiento, $5),
+           obra_social = COALESCE(obra_social, $6),
+           telefono = COALESCE(telefono, $7),
+           sexo = COALESCE(sexo, $8)
+         WHERE id = $9`,
+        [
+          vacioANull(dni), vacioANull(tipo_sangre), vacioANull(direccion),
+          vacioANull(contacto_emergencia), vacioANull(fecha_nacimiento),
+          vacioANull(obra_social), vacioANull(telefono), vacioANull(sexo),
+          pacienteId
+        ]
+      );
+      await turnos.crearTurno(client, { pacienteId, ...datos });
+    });
 
-    // Buscar si ya tiene un turno activo
-    const turnoExistente = await pool.query(`
-      SELECT id, motivo_turno
-      FROM turnos
-      WHERE paciente_id = $1
-      ORDER BY fecha DESC
-      LIMIT 1
-    `, [pacienteId]);
-
-    if (turnoExistente.rowCount > 0) {
-      const result = await pool.query('SELECT * FROM pacientes WHERE id = $1', [pacienteId]);
-      return res.render("admisiones/turno-confirmar", {
-        pacienteSeleccionado: result.rows[0],
-        turnoAnterior: turnoExistente.rows[0],
-        nuevoMotivo: motivo_turno
-      });
-    }
-
-    // Si no hay turno activo, insertar uno nuevo
-    await pool.query(
-      `INSERT INTO turnos (paciente_id, motivo_turno, fecha) VALUES ($1, $2, NOW())`,
-      [pacienteId, motivo_turno]
-    );
-
-    res.redirect("/inicio?success=turno");
+    res.redirect("/mis-turnos?success=turno");
   } catch (error) {
     if (error.code === '23505') return res.redirect('/turno?error=El DNI ya está registrado');
     next(error);
   }
 });
 
-//post de turno confirmado
-router.post("/turno-confirmado", soloPaciente, async (req, res, next) => {
-  const { motivo_turno } = req.body;
-  const pacienteId = req.session.usuario.id;
+// Turnos del paciente: pendientes primero y luego el historial
+router.get("/mis-turnos", soloPaciente, async (req, res, next) => {
+  try {
+    const lista = await turnos.listarTurnosPaciente(pool, req.session.usuario.id);
+    res.render("admisiones/mis-turnos", {
+      turnos: lista,
+      estados: ESTADOS,
+      formatearFecha,
+      success: req.query.success,
+      error: req.query.error
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// El paciente cancela un turno propio que siga pendiente
+router.post("/mis-turnos/:id/cancelar", soloPaciente, async (req, res, next) => {
+  const turnoId = Number(req.params.id);
+  if (!Number.isInteger(turnoId)) return res.redirect('/mis-turnos?error=Turno inexistente');
 
   try {
-    const existente = await pool.query(`
-      SELECT id FROM turnos WHERE paciente_id = $1 ORDER BY fecha DESC LIMIT 1
-    `, [pacienteId]);
-
-    if (existente.rowCount > 0) {
-      // Actualiza el turno más reciente en vez de crear uno nuevo
-      await pool.query(`
-        UPDATE turnos SET motivo_turno = $1, fecha = NOW() WHERE id = $2
-      `, [motivo_turno, existente.rows[0].id]);
-    } else {
-      // Si no hay turno previo, lo crea
-      await pool.query(
-        `INSERT INTO turnos (paciente_id, motivo_turno, fecha) VALUES ($1, $2, NOW())`,
-        [pacienteId, motivo_turno]
-      );
-    }
-
-    res.redirect("/inicio?success=turno_reemplazado");
-  } catch (error) {
-    next(error);
+    const cancelado = await turnos.cancelarTurnoPaciente(pool, { turnoId, pacienteId: req.session.usuario.id });
+    if (!cancelado) return res.redirect('/mis-turnos?error=No se puede cancelar ese turno');
+    res.redirect('/mis-turnos?success=turno_cancelado');
+  } catch (err) {
+    next(err);
   }
 });
 

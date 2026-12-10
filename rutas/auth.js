@@ -146,7 +146,7 @@ router.post('/login/paciente', async (req, res) => {
       id: paciente.id,
       nombre: paciente.nombre,
       rol: 'paciente'
-    }, '/turno');
+    }, '/mis-turnos');
   } catch (err) {
     console.error('Error en login paciente:', err);
     res.redirect('/inicio?error=error');

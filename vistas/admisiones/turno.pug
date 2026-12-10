@@ -71,9 +71,20 @@ block contenido
           option(value="M" selected=(pacienteSeleccionado && pacienteSeleccionado.sexo === "M")) Masculino
           option(value="F" selected=(pacienteSeleccionado && pacienteSeleccionado.sexo === "F")) Femenino
 
+      div(class="grid grid-cols-1 md:grid-cols-2 gap-4")
+        div
+          label.block.text-sm.font-medium(for="fecha_turno") Fecha y hora del turno:
+          input#fecha_turno(type="datetime-local" name="fecha_turno" required min=minimoTurno class="w-full border p-2 rounded text-gray-900 focus:ring-2 focus:ring-blue-400")
+        div
+          label.block.text-sm.font-medium(for="especialidad") Especialidad:
+          select#especialidad(name="especialidad" required class="w-full border p-2 rounded text-gray-900 focus:ring-2 focus:ring-blue-400")
+            option(value="" disabled selected) Seleccioná…
+            each e in especialidades
+              option(value=e)= e
+
       div
-        label.block.text-sm.font-medium Motivo del Turno:
-        textarea(name="motivo_turno" rows="3" required class="w-full border p-2 rounded focus:ring-2 focus:ring-blue-400")= (pacienteSeleccionado && pacienteSeleccionado.motivo_turno) ? pacienteSeleccionado.motivo_turno : ''
+        label.block.text-sm.font-medium(for="motivo_turno") Motivo del Turno:
+        textarea#motivo_turno(name="motivo_turno" rows="3" required maxlength="500" class="w-full border p-2 rounded focus:ring-2 focus:ring-blue-400")
 
       div.text-right
         button(type="submit" class="bg-blue-500 hover:bg-blue-600 text-white font-semibold text-lg py-2 px-6 rounded")

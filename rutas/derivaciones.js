@@ -45,8 +45,10 @@ router.post('/derivacion-nuevo', soloDoctor, async (req, res, next) => {
     // Además, actualizar el último turno con el nuevo motivo derivado
     await pool.query(`
       UPDATE turnos SET motivo_turno = $1, fecha = NOW()
-      WHERE paciente_id = $2 
-      AND fecha = (SELECT MAX(fecha) FROM turnos WHERE paciente_id = $2)
+      WHERE id = (
+        SELECT id FROM turnos WHERE paciente_id = $2 AND estado = 'pendiente'
+        ORDER BY fecha DESC, id DESC LIMIT 1
+      )
     `, [motivo_derivacion, paciente_id]);
 
     res.sendStatus(200);

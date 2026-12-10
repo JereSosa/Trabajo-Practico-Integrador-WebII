@@ -32,7 +32,9 @@ router.get("/habitaciones", soloDoctor, async (req, res) => {
     LEFT JOIN camas c ON c.habitacion_id = h.id
     LEFT JOIN pacientes p ON p.id = c.paciente_id
     LEFT JOIN derivaciones d ON d.paciente_id = p.id
-    LEFT JOIN turnos t ON t.paciente_id = p.id
+    LEFT JOIN LATERAL (
+      SELECT motivo_turno FROM turnos WHERE paciente_id = p.id ORDER BY fecha DESC, id DESC LIMIT 1
+    ) t ON true
     ORDER BY a.id, h.id, c.id
   `);
 
