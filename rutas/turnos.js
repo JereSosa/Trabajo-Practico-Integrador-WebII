@@ -5,20 +5,19 @@ const { soloPaciente } = require('../middlewares/auth');
 const router = express.Router();
 
 // Turno de Paciente
-router.get("/turno", soloPaciente, async (req, res) => {
+router.get("/turno", soloPaciente, async (req, res, next) => {
   try {
     const result = await pool.query('SELECT * FROM pacientes WHERE id = $1', [req.session.usuario.id]);
     res.render("admisiones/turno", { pacienteSeleccionado: result.rows[0], error: req.query.error });
   } catch (err) {
-    console.error("Error en GET /turno:", err);
-    res.status(500).send("Error al cargar el turno");
+    next(err);
   }
 });
 
 // Convierte cadenas vacías en null para usarlas con COALESCE
 const vacioANull = (v) => (typeof v === 'string' && v.trim() === '' ? null : v);
 
-router.post("/turno-nuevo", soloPaciente, async (req, res) => {
+router.post("/turno-nuevo", soloPaciente, async (req, res, next) => {
   const {
     direccion, telefono, contacto_emergencia, fecha_nacimiento,
     obra_social, sexo, motivo_turno, dni, tipo_sangre
@@ -73,13 +72,12 @@ router.post("/turno-nuevo", soloPaciente, async (req, res) => {
     res.redirect("/inicio?success=turno");
   } catch (error) {
     if (error.code === '23505') return res.redirect('/turno?error=El DNI ya está registrado');
-    console.error("Error al registrar turno:", error);
-    res.status(500).send("Error al registrar el turno");
+    next(error);
   }
 });
 
 //post de turno confirmado
-router.post("/turno-confirmado", soloPaciente, async (req, res) => {
+router.post("/turno-confirmado", soloPaciente, async (req, res, next) => {
   const { motivo_turno } = req.body;
   const pacienteId = req.session.usuario.id;
 
@@ -103,8 +101,7 @@ router.post("/turno-confirmado", soloPaciente, async (req, res) => {
 
     res.redirect("/inicio?success=turno_reemplazado");
   } catch (error) {
-    console.error("Error al confirmar turno:", error);
-    res.status(500).send("Error al confirmar el turno");
+    next(error);
   }
 });
 

@@ -6,7 +6,7 @@ const router = express.Router();
 
 // Mostrar pacientes y emergencias
 // Mostrar pacientes y emergencias
-router.get("/pacientes", soloDoctor, async (req, res) => {
+router.get("/pacientes", soloDoctor, async (req, res, next) => {
   try {
     const { rows: pacientes } = await pool.query(`
       SELECT p.id, p.nombre, p.telefono,
@@ -43,13 +43,12 @@ router.get("/pacientes", soloDoctor, async (req, res) => {
       success: req.query.success
     });
   } catch (err) {
-    console.error("Error en GET /pacientes:", err);
-    res.status(500).send("Error al cargar pacientes");
+    next(err);
   }
 });
 
 // Editar paciente
-router.get("/pacientes/:id/editar", soloDoctor, async (req, res) => {
+router.get("/pacientes/:id/editar", soloDoctor, async (req, res, next) => {
   try {
     const { id } = req.params;
 
@@ -73,13 +72,12 @@ router.get("/pacientes/:id/editar", soloDoctor, async (req, res) => {
       medicos: medicosQuery.rows
     });
   } catch (err) {
-    console.error("Error en GET editar paciente:", err);
-    res.status(500).send("Error al cargar datos del paciente");
+    next(err);
   }
 });
 
 // Actualizar paciente y derivación
-router.post("/pacientes/:id", soloDoctor, async (req, res) => {
+router.post("/pacientes/:id", soloDoctor, async (req, res, next) => {
   const { id } = req.params;
   const { nombre, telefono, medico_id, motivo_derivacion } = req.body;
 
@@ -110,20 +108,18 @@ router.post("/pacientes/:id", soloDoctor, async (req, res) => {
 
     res.redirect("/pacientes?success=1");
   } catch (err) {
-    console.error("Error al actualizar paciente:", err);
-    res.status(500).send("Error al actualizar paciente");
+    next(err);
   }
 });
 
 // Eliminar paciente
-router.post("/pacientes/:id/eliminar", soloDoctor, async (req, res) => {
+router.post("/pacientes/:id/eliminar", soloDoctor, async (req, res, next) => {
   const { id } = req.params;
   try {
     await pool.query("DELETE FROM pacientes WHERE id = $1", [id]);
     res.redirect("/pacientes");
   } catch (err) {
-    console.error("Error al eliminar paciente:", err);
-    res.status(500).send("Error al eliminar paciente");
+    next(err);
   }
 });
 
@@ -132,7 +128,7 @@ router.get("/admisiones", soloDoctor, (req, res) => {
   res.render("admisiones/formulario");
 });
 
-router.post("/admisiones", soloDoctor, async (req, res) => {
+router.post("/admisiones", soloDoctor, async (req, res, next) => {
   const {
     nombre,
     direccion,
@@ -166,8 +162,7 @@ router.post("/admisiones", soloDoctor, async (req, res) => {
 
     res.redirect("/inicio?success=admitido");
   } catch (error) {
-    console.error("Error al registrar admisión:", error);
-    res.status(500).send("Error al registrar paciente admitido.");
+    next(error);
   }
 });
 

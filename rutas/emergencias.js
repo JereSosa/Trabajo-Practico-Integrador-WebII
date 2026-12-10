@@ -9,7 +9,7 @@ router.get('/emergencia', (req, res) => {
 });
 
 // Procesar formulario de emergencia
-router.post('/emergencia/asignar', async (req, res) => {
+router.post('/emergencia/asignar', async (req, res, next) => {
   const { motivo, sexo } = req.body;
   const SIN_CAMAS = '/emergencia?error=No hay camas de emergencia disponibles';
 
@@ -51,8 +51,7 @@ router.post('/emergencia/asignar', async (req, res) => {
 
     res.redirect('/habitaciones?emergencia_ok=1');
   } catch (err) {
-    console.error("Error al registrar emergencia:", err);
-    res.status(500).send("Error al asignar cama de emergencia.");
+    next(err);
   }
 });
 

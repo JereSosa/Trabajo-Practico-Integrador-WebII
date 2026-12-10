@@ -5,7 +5,7 @@ const { soloDoctor } = require('../middlewares/auth');
 const router = express.Router();
 
 //Derivación médica 
-router.get("/derivacion", soloDoctor, async (req, res) => {
+router.get("/derivacion", soloDoctor, async (req, res, next) => {
   try {
     await pool.query("SET client_encoding = 'UTF8';");
     const { rows: pacientes } = await pool.query(
@@ -16,12 +16,11 @@ router.get("/derivacion", soloDoctor, async (req, res) => {
     );
     res.render("admisiones/derivacion", { pacientes, medicos });
   } catch (err) {
-    console.error("ERROR en /derivacion:", err);
-    res.status(500).send("Error al cargar datos");
+    next(err);
   }
 });
 
-router.post('/derivacion-nuevo', soloDoctor, async (req, res) => {
+router.post('/derivacion-nuevo', soloDoctor, async (req, res, next) => {
   const { paciente_id, medico_id, motivo_derivacion, especialidad_derivacion } = req.body;
 
   try {
@@ -52,8 +51,7 @@ router.post('/derivacion-nuevo', soloDoctor, async (req, res) => {
 
     res.sendStatus(200);
   } catch (err) {
-    console.error('Error al registrar derivación:', err);
-    res.status(500).send('Error al registrar derivación');
+    next(err);
   }
 });
 

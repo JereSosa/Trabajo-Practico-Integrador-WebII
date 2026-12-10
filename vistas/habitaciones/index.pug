@@ -121,6 +121,11 @@ block contenido
         setTimeout(() => msg.remove(), 3000);
       }
 
+      // Texto de error que devuelve el servidor ({ error }) o uno por defecto
+      async function textoError(response, porDefecto) {
+        try { return (await response.json()).error || porDefecto; } catch (_) { return porDefecto; }
+      }
+
       document.querySelectorAll('.add-cama-btn').forEach(btn => {
         btn.addEventListener('click', async (e) => {
           const habitacion_id = e.target.getAttribute('data-hab');
@@ -131,7 +136,7 @@ block contenido
           });
           if (response.ok) { location.href = '/habitaciones?success=cama_agregada'; }
           else if (response.status === 409) { mostrarAviso("Máximo permitido de camas en esta habitación", true); }
-          else { mostrarAviso("Error al agregar cama", true); }
+          else { mostrarAviso(await textoError(response, "Error al agregar cama"), true); }
         });
       });
 
@@ -159,7 +164,7 @@ block contenido
           body: JSON.stringify({ ala_id: alaNueva, nombre })
         });
         if (response.ok) { location.href = '/habitaciones?success=habitacion_creada'; }
-        else { cerrarModalHab(); mostrarAviso('Error al crear habitación', true); }
+        else { cerrarModalHab(); mostrarAviso(await textoError(response, 'Error al crear habitación'), true); }
       });
 
       let camaActiva = null;
@@ -170,6 +175,40 @@ block contenido
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); }
         });
       });
+      // Filtro de camas por estado (botones del menú lateral)
+      const botonesFiltro = document.querySelectorAll('.sidebar-btn[data-filter]');
+      function filtrarCamas(filtro) {
+        const todas = filtro === 'all';
+        document.querySelectorAll('.cama-card').forEach(card => {
+          card.classList.toggle('hidden', !todas && card.dataset.estado !== filtro);
+        });
+        document.querySelectorAll('.habitacion').forEach(hab => {
+          const hayVisibles = hab.querySelector('.cama-card:not(.hidden)') !== null;
+          hab.classList.toggle('hidden', !todas && !hayVisibles);
+        });
+        document.querySelectorAll('main section').forEach(sec => {
+          const hayVisibles = sec.querySelector('.habitacion:not(.hidden)') !== null;
+          sec.classList.toggle('hidden', !todas && !hayVisibles);
+        });
+        document.querySelectorAll('.add-cama-btn, .add-habitacion-btn').forEach(btn => {
+          btn.classList.toggle('hidden', !todas);
+        });
+        botonesFiltro.forEach(b => {
+          const activo = b.dataset.filter === filtro;
+          b.classList.toggle('ring-4', activo);
+          b.classList.toggle('ring-white', activo);
+          b.setAttribute('aria-pressed', activo ? 'true' : 'false');
+        });
+      }
+      botonesFiltro.forEach(btn => {
+        btn.addEventListener('click', () => {
+          filtrarCamas(btn.dataset.filter);
+          const cerrar = document.getElementById('close-sidebar');
+          if (cerrar) cerrar.click();
+        });
+      });
+      filtrarCamas('all');
+
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') { closeModal(); cerrarModalHab(); }
       });

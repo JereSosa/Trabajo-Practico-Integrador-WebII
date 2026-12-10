@@ -28,13 +28,12 @@ router.get("/api/pacientes-con-turno", soloDoctor, async (req, res) => {
 });
 
 // Test de conexión a la base de datos
-router.get("/test-db", soloDoctor, async (req, res) => {
+router.get("/test-db", soloDoctor, async (req, res, next) => {
   try {
     const { rows } = await pool.query("SELECT NOW()");
     res.send(`Conexión OK! Fecha actual: ${rows[0].now}`);
   } catch (err) {
-    console.error("Error en conexión:", err);
-    res.status(500).send("Error en la conexión a la base de datos");
+    next(err);
   }
 });
 

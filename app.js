@@ -51,6 +51,26 @@ app.use(require('./rutas/habitaciones'));
 app.use(require('./rutas/emergencias'));
 app.use(require('./rutas/api'));
 
+// Responde con la página de error, o con JSON si lo pidió un fetch/XHR
+function responderError(req, res, estado, titulo, mensaje) {
+  if (req.xhr || !(req.get('Accept') || '').includes('text/html')) {
+    return res.status(estado).json({ error: mensaje });
+  }
+  res.status(estado).render('error', { codigo: estado, titulo, mensaje });
+}
+
+// 404: ninguna ruta coincidió
+app.use((req, res) => {
+  responderError(req, res, 404, 'Página no encontrada', 'La dirección solicitada no existe.');
+});
+
+// 500: errores no controlados (nunca se expone el detalle al cliente)
+app.use((err, req, res, next) => {
+  console.error(`Error en ${req.method} ${req.originalUrl}:`, err);
+  if (res.headersSent) return next(err);
+  responderError(req, res, 500, 'Algo salió mal', 'Ocurrió un error inesperado. Intente nuevamente en unos minutos.');
+});
+
 //INIcio del servidor (solo en ejecución local; en Vercel se exporta la app)
 const PUERTO = process.env.PUERTO || 3000;
 

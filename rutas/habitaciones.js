@@ -106,7 +106,7 @@ router.get("/habitaciones", soloDoctor, async (req, res) => {
 
 // Crear habitacion
 
-router.post('/habitaciones', soloDoctor, async (req, res) => {
+router.post('/habitaciones', soloDoctor, async (req, res, next) => {
   const { ala_id, nombre } = req.body;
   try {
     await pool.query(
@@ -115,13 +115,12 @@ router.post('/habitaciones', soloDoctor, async (req, res) => {
     );
     res.sendStatus(201);
   } catch (error) {
-    console.error("Error al crear habitación:", error);
-    res.sendStatus(500);
+    next(error);
   }
 });
 
 // Crear cama
-router.post("/camas", soloDoctor, async (req, res) => {
+router.post("/camas", soloDoctor, async (req, res, next) => {
   const { habitacion_id } = req.body;
 
   try {
@@ -158,8 +157,7 @@ router.post("/camas", soloDoctor, async (req, res) => {
 
     res.sendStatus(201);
   } catch (error) {
-    console.error("Error al agregar cama:", error);
-    res.sendStatus(500);
+    next(error);
   }
 });
 
