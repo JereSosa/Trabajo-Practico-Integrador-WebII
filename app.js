@@ -3,6 +3,7 @@ const path = require("path");
 const session = require("express-session");
 const pool = require("./configuracion/conexionBD");
 const PgSessionStore = require("./configuracion/sesionStore");
+const { normalizarSesion } = require("./middlewares/auth");
 require("dotenv").config();
 
 const app = express();
@@ -36,7 +37,8 @@ app.use(session({
   }
 }));
 
-// Usuario de la sesión disponible en todas las vistas
+// Usuario de la sesión disponible en todas las vistas (las sesiones viejas 'doctor' pasan a 'medico')
+app.use(normalizarSesion);
 app.use((req, res, next) => {
   res.locals.usuario = req.session.usuario || null;
   next();

@@ -27,9 +27,9 @@ html(lang="es")
       else
         span.font-semibold.text-white
           | Bienvenido, 
-          if usuario.rol === 'doctor'
+          if usuario.rol === 'medico'
             | Dr. #{usuario.nombre}
-          else if usuario.rol === 'paciente'
+          else
             | #{usuario.nombre}
         a(href="/logout" class="text-sm text-red-300 hover:underline ml-2") Cerrar sesión
     //– Navegación del paciente ––
@@ -159,7 +159,7 @@ html(lang="es")
           button#tab-paciente(type="button" class="flex-1 py-2 text-center border-b-2 border-blue-500 font-semibold")
             | Paciente
           button#tab-staff(type="button" class="flex-1 py-2 text-center text-gray-600")
-            | Staff Médico
+            | Personal
 
         //– FORMULARIO PACIENTE ––
         form#form-paciente(action="/login/paciente" method="post" class="space-y-4")
@@ -180,10 +180,10 @@ html(lang="es")
           label.block.mb-1(for="ls-password") Contraseña:
           input(type="password" id="ls-password" name="password" required class="w-full border p-2 rounded")
           button(type="submit" class="w-full bg-green-500 hover:bg-green-600 text-white font-semibold py-2 rounded")
-            | Entrar como Staff Médico
+            | Entrar como Personal
           div.text-center.mt-2
             a#enlace-registro-staff(href="#" class="text-blue-600 hover:underline")
-              | ¿Eres médico nuevo? Regístrate
+              | ¿Eres personal nuevo? Regístrate
 
     //====================================================================================
     // MODAL REGISTRO STAFF
@@ -192,8 +192,13 @@ html(lang="es")
       div(class="bg-white rounded-lg w-96 p-6 relative z-60 text-gray-900" role="dialog" aria-modal="true" aria-labelledby="registro-staff-titulo")
         button#registro-staff-close(type="button" aria-label="Cerrar" class="absolute top-2 right-2 text-gray-500 hover:text-gray-700")
           i.fas.fa-times(aria-hidden="true")
-        h2#registro-staff-titulo.text-2xl.font-bold.mb-4.text-blue-700 Registro Staff Médico
+        h2#registro-staff-titulo.text-2xl.font-bold.mb-4.text-blue-700 Registro de personal
         form(action="/registro-staff" method="post" class="space-y-4")
+          label.block.mb-1(for="rs-rol") Rol:
+          select(id="rs-rol" name="rol" required class="w-full border p-2 rounded")
+            option(value="medico" selected) Médico
+            option(value="enfermero") Enfermero
+            option(value="admision") Admisión
           label.block.mb-1(for="rs-nombre") Nombre:
           input(type="text" id="rs-nombre" name="nombre" required class="w-full border p-2 rounded")
           label.block.mb-1(for="rs-usuario") Usuario:
@@ -202,8 +207,9 @@ html(lang="es")
           input(type="email" id="rs-email" name="email" required class="w-full border p-2 rounded")
           label.block.mb-1(for="rs-password") Contraseña:
           input(type="password" id="rs-password" name="password" required class="w-full border p-2 rounded")
-          label.block.mb-1(for="rs-especialidad") Especialidad:
-          input(type="text" id="rs-especialidad" name="especialidad" class="w-full border p-2 rounded")
+          div#rs-bloque-especialidad
+            label.block.mb-1(for="rs-especialidad") Especialidad (solo médicos):
+            input(type="text" id="rs-especialidad" name="especialidad" required class="w-full border p-2 rounded")
           label.block.mb-1(for="rs-codigo_registro") Código de registro:
           input(type="password" id="rs-codigo_registro" name="codigo_registro" required class="w-full border p-2 rounded")
           button(type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded")
@@ -349,6 +355,14 @@ html(lang="es")
         alternarModal('registro-staff-close', 'registro-staff-modal', false);
         alternarModal('enlace-registro-paciente', 'registro-paciente-modal', true);
         alternarModal('registro-paciente-close', 'registro-paciente-modal', false);
+
+        // La especialidad solo se pide a los médicos
+        const selRol = $('rs-rol');
+        if (selRol) selRol.addEventListener('change', () => {
+          const esMedico = selRol.value === 'medico';
+          $('rs-bloque-especialidad').classList.toggle('hidden', !esMedico);
+          $('rs-especialidad').required = esMedico;
+        });
 
         // Auto-cerrar el aviso después de 3 segundos
         const aviso = document.getElementById('aviso-mensaje');

@@ -240,7 +240,7 @@ router.post('/camas/:id/edit', soloDoctor, async (req, res) => {
           d ? d.motivo_derivacion : 'Sin especificar',
           d ? 'derivacion' : 'admision',
           d ? d.id : null,
-          medico && medico.rol === 'doctor' ? medico.id : null
+          medico && medico.rol !== 'paciente' ? medico.id : null
         ]);
       }
 

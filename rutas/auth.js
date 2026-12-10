@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const pool = require('../configuracion/conexionBD');
+const { ROLES_PERSONAL } = require('../middlewares/auth');
 
 const router = express.Router();
 
@@ -63,9 +64,12 @@ router.post('/registro-paciente', async (req, res) => {
   }
 });
 
-// Registro del Staff Médico
+// Registro del personal (médico, enfermero o admisión)
 router.post('/registro-staff', async (req, res) => {
-  const { nombre, usuario, email, password, especialidad, codigo_registro } = req.body;
+  const { nombre, usuario, email, password, codigo_registro } = req.body;
+  const rol = ROLES_PERSONAL.includes(req.body.rol) ? req.body.rol : null;
+  // La especialidad solo corresponde a los médicos
+  const especialidad = rol === 'medico' ? (req.body.especialidad || '').trim() : null;
   const CODIGO_CORRECTO = process.env.CODIGO_REGISTRO_STAFF || 'SOYMEDICO2024';
 
   if (!/^[A-Za-zÁÉÍÓÚáéíóúÑñ ]{2,60}$/.test(nombre))
@@ -74,6 +78,10 @@ router.post('/registro-staff', async (req, res) => {
     return res.redirect('/inicio?error=Email inválido');
   if (!/^[a-zA-Z0-9_]{4,}$/.test(usuario))
     return res.redirect('/inicio?error=Usuario inválido');
+  if (!rol)
+    return res.redirect('/inicio?error=Rol inválido');
+  if (rol === 'medico' && !/^[A-Za-zÁÉÍÓÚáéíóúÑñ ]{2,60}$/.test(especialidad))
+    return res.redirect('/inicio?error=Especialidad inválida');
 
   if (codigo_registro !== CODIGO_CORRECTO) {
     return res.redirect('/inicio?error=codigo');
@@ -88,14 +96,14 @@ router.post('/registro-staff', async (req, res) => {
 
     const hash = await bcrypt.hash(password, 10);
     const nuevoMedico = await pool.query(
-      'INSERT INTO medicos (nombre, usuario, email, password, especialidad) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-      [nombre, usuario, email, hash, especialidad]
+      'INSERT INTO medicos (nombre, usuario, email, password, especialidad, rol) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+      [nombre, usuario, email, hash, especialidad, rol]
     );
 
     iniciarSesion(req, res, {
       id: nuevoMedico.rows[0].id,
       nombre,
-      rol: 'doctor'
+      rol
     }, '/inicio?success=staff');
   } catch (err) {
     console.error("Error en registro staff:", err);
@@ -103,7 +111,7 @@ router.post('/registro-staff', async (req, res) => {
   }
 });
 
-// Login del Staff Médico
+// Login del personal
 router.post('/login/staff', async (req, res) => {
   const { usuario, password } = req.body;
 
@@ -122,7 +130,7 @@ router.post('/login/staff', async (req, res) => {
     iniciarSesion(req, res, {
       id: medico.id,
       nombre: medico.nombre,
-      rol: 'doctor'
+      rol: medico.rol
     }, '/inicio');
   } catch (err) {
     console.error("Error en login staff:", err);

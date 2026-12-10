@@ -17,7 +17,7 @@ block contenido
           i.fas.fa-calendar-check.mr-2
           | Sacar turno
 
-      if usuario && usuario.rol == 'doctor'
+      if usuario && usuario.rol == 'medico'
         form(action="/proceso-ingreso" method="post")
           input(type="hidden" name="motivo" value="derivacion")
           button(
@@ -36,7 +36,7 @@ block contenido
           i.fas.fa-ambulance
           | EMERGENCIA
 
-    if usuario && usuario.rol == 'doctor'
+    if usuario && usuario.rol == 'medico'
         div(class="mt-12 flex flex-col md:flex-row items-center justify-center gap-6")
           a(
             href="/habitaciones"

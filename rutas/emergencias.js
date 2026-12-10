@@ -18,9 +18,9 @@ router.post('/emergencia/asignar', async (req, res, next) => {
   if (sexo !== 'M' && sexo !== 'F') return res.redirect('/emergencia?error=Sexo inválido');
   if (!motivo) return res.redirect('/emergencia?error=Indique el motivo de la emergencia');
 
-  // Si quien registra es un médico con sesión, queda como quien ingresó al paciente
+  // Si quien registra es personal con sesión, queda como quien ingresó al paciente
   const usuario = req.session.usuario;
-  const medicoId = usuario && usuario.rol === 'doctor' ? usuario.id : null;
+  const medicoId = usuario && usuario.rol !== 'paciente' ? usuario.id : null;
 
   try {
     // Paciente NN, internación, emergencia y cama se guardan juntos o no se guarda nada
