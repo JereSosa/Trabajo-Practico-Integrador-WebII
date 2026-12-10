@@ -9,7 +9,9 @@ mixin dato(etiqueta, valor)
     dd.text-white.whitespace-pre-line= valor || '–'
 
 block contenido
-  a(href="/historial" class="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded mb-6 inline-block") ← Volver al historial
+  .flex.flex-wrap.gap-3.mb-6
+    a(href="/historial" class="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded inline-block") ← Volver al historial
+    a(href=`/internaciones/${registro.internacion_id}` class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded inline-block") Ver ficha
 
   - const r = registro
   .grid.gap-6(class="grid-cols-1 md:grid-cols-2")

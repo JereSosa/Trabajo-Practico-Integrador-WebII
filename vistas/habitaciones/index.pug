@@ -90,6 +90,7 @@ block contenido
           button(type="submit" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded") Guardar
           button(type="button" onclick="closeModal()" class="text-gray-600 hover:underline") Cancelar
 
+      a#ficha-link.hidden(href="#" class="block text-center bg-blue-600 hover:bg-blue-700 text-white w-full px-4 py-2 rounded mt-4") Ver ficha
       button#alta-btn.hidden(type="button" class="bg-green-600 hover:bg-green-700 text-white w-full px-4 py-2 rounded mt-4") Dar de alta
 
       form(method="POST" id="delete-form" class="mt-2")
@@ -272,6 +273,10 @@ block contenido
         document.getElementById('modal-form').action = `/camas/${id}/edit`;
         document.getElementById('delete-form').action = `/camas/${id}/delete`;
         document.getElementById('alta-btn').classList.toggle('hidden', !(cama.estado === 'ocupada' && cama.paciente));
+        const fichaLink = document.getElementById('ficha-link');
+        const internacionId = cama.paciente && cama.paciente.internacion_id;
+        fichaLink.classList.toggle('hidden', !internacionId);
+        if (internacionId) fichaLink.href = `/internaciones/${internacionId}`;
 
         if (cama.paciente) {
           document.getElementById('paciente-info').classList.remove('hidden');

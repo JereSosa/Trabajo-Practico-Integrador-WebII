@@ -26,7 +26,8 @@ router.get("/habitaciones", soloDoctor, async (req, res) => {
            c.id AS cama_id, c.estado, c.sexo,
            p.id AS paciente_id, p.nombre AS paciente_nombre, p.dni, p.tipo_sangre, p.sexo AS paciente_sexo,
            p.fecha_nacimiento, p.es_nn, d.motivo_derivacion, t.motivo_turno,
-           (SELECT motivo FROM internaciones WHERE paciente_id = p.id AND estado = 'activa' LIMIT 1) AS motivo_internacion
+           (SELECT motivo FROM internaciones WHERE paciente_id = p.id AND estado = 'activa' LIMIT 1) AS motivo_internacion,
+           (SELECT id FROM internaciones WHERE paciente_id = p.id AND estado = 'activa' LIMIT 1) AS internacion_id
     FROM alas a
     LEFT JOIN habitaciones h ON h.ala_id = a.id
     LEFT JOIN camas c ON c.habitacion_id = h.id
@@ -57,6 +58,7 @@ router.get("/habitaciones", soloDoctor, async (req, res) => {
         tipo_sangre: r.tipo_sangre,
         sexo: r.paciente_sexo,
         es_nn: r.es_nn,
+        internacion_id: r.internacion_id,
         edad: r.fecha_nacimiento ? calcularEdad(r.fecha_nacimiento) : '-',
         motivo: r.motivo_internacion || r.motivo_derivacion || r.motivo_turno || 'Emergencia'
       } : null;
