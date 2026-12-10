@@ -59,8 +59,10 @@ rutas/                  Un router por módulo:
   derivaciones.js         derivaciones médicas
   pacientes.js            pacientes y admisiones
   habitaciones.js         habitaciones, camas y alas
-  emergencias.js          asignación de cama de emergencia
+  emergencias.js          emergencias: paciente NN, internación y cama de emergencia
+  historial.js            historial clínico (listado y detalle de altas)
   api.js                  endpoints /api y /test-db
+servicios/              Lógica con SQL reutilizable (emergencias y altas), usada por las rutas dentro de una transacción
 vistas/                 Plantillas Pug (layout.pug es la base compartida)
 respaldo/hospital.sql   Script de la base de datos
 ```
@@ -81,7 +83,12 @@ Para agregar un cambio, crear el siguiente archivo numerado (por ejemplo `003_de
 ## Roles y flujo para probar
 
 - **Paciente:** registrarse desde "Ingresar" > "Regístrate", iniciar sesión y sacar un turno en `/turno`.
-- **Médico (staff):** registrarse con el código de staff (`CODIGO_REGISTRO_STAFF`) e iniciar sesión. Desde ahí puede usar habitaciones (`/habitaciones`), alas (`/alas`), pacientes (`/pacientes`), admisiones (`/admisiones`) y derivaciones (`/derivacion`).
-- **Emergencia (pública):** `/emergencia` no requiere iniciar sesión y asigna una cama libre de la sala de emergencias según el sexo indicado.
+- **Médico (staff):** registrarse con el código de staff (`CODIGO_REGISTRO_STAFF`) e iniciar sesión. Desde ahí puede usar habitaciones (`/habitaciones`), alas (`/alas`), pacientes (`/pacientes`), admisiones (`/admisiones`), derivaciones (`/derivacion`) e historial clínico (`/historial`).
+- **Emergencia (pública):** `/emergencia` no requiere iniciar sesión y asigna una cama libre de la sala de emergencias según el sexo indicado. Crea un paciente NN (sin identificar, "NN-<id>") con su internación activa; la cama queda ocupada por ese paciente.
+
+## Alta e historial clínico
+
+- **Dar de alta:** el médico abre una cama ocupada en `/habitaciones` y usa "Dar de alta" (tipo de alta, diagnóstico final, indicaciones, receta y seguimiento). En una sola transacción se registra el alta en `historial_clinico`, se cierra la internación (y la emergencia, si la hubo) y la cama pasa a "higienizando". Una cama con internación activa no se libera desde el formulario de edición.
+- **Historial clínico (`/historial`, solo médicos):** listado de altas con búsqueda por nombre o DNI (`?q=`) y detalle en `/historial/:id`: datos del paciente, ingreso, quién lo internó, quién lo derivó (con especialidad y motivo), alta, médico de alta y duración de la estadía. Se lee desde la vista `vista_historial_clinico` (migración 004).
 
 Las rutas de cada rol están protegidas: si no se tiene el rol correspondiente, los GET redirigen a `/inicio?error=acceso_denegado` y el resto de los métodos responden 403.

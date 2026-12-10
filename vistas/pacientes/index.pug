@@ -35,6 +35,7 @@ block contenido
                 span.text-yellow-300 Sin cama asignada
             td.px-4.py-2
               a(href=`/pacientes/${p.id}/editar` class="text-blue-400 hover:underline mr-2") Editar
+              a(href=`/historial?q=${encodeURIComponent(p.dni || p.nombre)}` class="text-blue-400 hover:underline mr-2") Historial
               form(method="post" action=`/pacientes/${p.id}/eliminar` style="display:inline" onsubmit="return confirm('¿Eliminar a este paciente? Esta acción no se puede deshacer.')")
                 button(type="submit" class="text-red-400 hover:underline") Eliminar
   else
