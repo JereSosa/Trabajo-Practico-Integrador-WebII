@@ -21,6 +21,23 @@ app.use(session({
   saveUninitialized: true,
 }));
 
+// Usuario de la sesión disponible en todas las vistas
+app.use((req, res, next) => {
+  res.locals.usuario = req.session.usuario || null;
+  next();
+});
+
+// Control de acceso por rol (redirige en GET, 403 en el resto de métodos)
+function requiereRol(rol) {
+  return (req, res, next) => {
+    if (req.session.usuario && req.session.usuario.rol === rol) return next();
+    if (req.method === 'GET') return res.redirect('/inicio?error=acceso_denegado');
+    res.status(403).send('Acceso denegado');
+  };
+}
+const soloDoctor = requiereRol('doctor');
+const soloPaciente = requiereRol('paciente');
+
 // Middleware UTF-8
 app.use((req, res, next) => {
   res.set("Content-Type", "text/html; charset=utf-8");
@@ -35,8 +52,7 @@ app.get('/inicio', (req, res) => {
   res.render('inicio/index', {
     success: req.query.success,
     error: req.query.error,
-    showSideBar: false,
-    usuario: req.session.usuario
+    showSidebar: false
   });
 });
 
@@ -170,20 +186,19 @@ app.get('/logout', (req, res) => {
 });
 
 // Turno de Paciente
-app.get("/turno", async (req, res) => {
-  let pacienteSeleccionado = null;
-
-  if (req.session.usuario && req.session.usuario.rol === 'paciente') {
+app.get("/turno", soloPaciente, async (req, res) => {
+  try {
     const result = await pool.query('SELECT * FROM pacientes WHERE id = $1', [req.session.usuario.id]);
-    pacienteSeleccionado = result.rows[0];
+    res.render("admisiones/turno", { pacienteSeleccionado: result.rows[0], error: req.query.error });
+  } catch (err) {
+    console.error("Error en GET /turno:", err);
+    res.status(500).send("Error al cargar el turno");
   }
-
-  res.render("admisiones/turno", { pacienteSeleccionado });
 });
 
 // Mostrar pacientes y emergencias
 // Mostrar pacientes y emergencias
-app.get("/pacientes", async (req, res) => {
+app.get("/pacientes", soloDoctor, async (req, res) => {
   try {
     const { rows: pacientes } = await pool.query(`
       SELECT p.id, p.nombre, p.telefono,
@@ -226,7 +241,7 @@ app.get("/pacientes", async (req, res) => {
 });
 
 // Editar paciente
-app.get("/pacientes/:id/editar", async (req, res) => {
+app.get("/pacientes/:id/editar", soloDoctor, async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -256,7 +271,7 @@ app.get("/pacientes/:id/editar", async (req, res) => {
 });
 
 // Actualizar paciente y derivación
-app.post("/pacientes/:id", async (req, res) => {
+app.post("/pacientes/:id", soloDoctor, async (req, res) => {
   const { id } = req.params;
   const { nombre, telefono, medico_id } = req.body;
 
@@ -293,7 +308,7 @@ app.post("/pacientes/:id", async (req, res) => {
 });
 
 // Eliminar paciente
-app.post("/pacientes/:id/eliminar", async (req, res) => {
+app.post("/pacientes/:id/eliminar", soloDoctor, async (req, res) => {
   const { id } = req.params;
   try {
     await pool.query("DELETE FROM pacientes WHERE id = $1", [id]);
@@ -305,14 +320,11 @@ app.post("/pacientes/:id/eliminar", async (req, res) => {
 });
 
 // Admisiones (solo médicos)
-app.get("/admisiones", (req, res) => {
-  if (!req.session.usuario || req.session.usuario.rol !== 'doctor') {
-    return res.redirect('/inicio?error=acceso_denegado');
-  }
+app.get("/admisiones", soloDoctor, (req, res) => {
   res.render("admisiones/formulario");
 });
 
-app.post("/admisiones", async (req, res) => {
+app.post("/admisiones", soloDoctor, async (req, res) => {
   const {
     nombre,
     direccion,
@@ -365,41 +377,38 @@ app.post("/proceso-ingreso", (req, res) => {
   }
 });
 
-app.post("/turno-nuevo", async (req, res) => {
+// Convierte cadenas vacías en null para usarlas con COALESCE
+const vacioANull = (v) => (typeof v === 'string' && v.trim() === '' ? null : v);
+
+app.post("/turno-nuevo", soloPaciente, async (req, res) => {
   const {
-    paciente_id, nombre, direccion, telefono,
-    contacto_emergencia, fecha_nacimiento, obra_social,
-    sexo, motivo_turno, dni, tipo_sangre
+    direccion, telefono, contacto_emergencia, fecha_nacimiento,
+    obra_social, sexo, motivo_turno, dni, tipo_sangre
   } = req.body;
+  const pacienteId = req.session.usuario.id;
 
   try {
-    let pacienteId = paciente_id;
+    // Completa solo los datos que le faltan al paciente de la sesión
+    await pool.query(
+      `UPDATE pacientes SET
+         dni = COALESCE(dni, $1),
+         tipo_sangre = COALESCE(tipo_sangre, $2),
+         direccion = COALESCE(direccion, $3),
+         contacto_emergencia = COALESCE(contacto_emergencia, $4),
+         fecha_nacimiento = COALESCE(fecha_nacimiento, $5),
+         obra_social = COALESCE(obra_social, $6),
+         telefono = COALESCE(telefono, $7),
+         sexo = COALESCE(sexo, $8)
+       WHERE id = $9`,
+      [
+        vacioANull(dni), vacioANull(tipo_sangre), vacioANull(direccion),
+        vacioANull(contacto_emergencia), vacioANull(fecha_nacimiento),
+        vacioANull(obra_social), vacioANull(telefono), vacioANull(sexo),
+        pacienteId
+      ]
+    );
 
-    // Si no hay paciente_id, buscar por DNI o crear nuevo
-    if (!pacienteId) {
-      const existente = await pool.query(`SELECT id FROM pacientes WHERE dni = $1`, [dni]);
-      if (existente.rowCount > 0) {
-        pacienteId = existente.rows[0].id;
-      } else {
-        const insert = await pool.query(
-          `INSERT INTO pacientes (nombre, direccion, telefono, contacto_emergencia, fecha_nacimiento, obra_social, sexo, dni, tipo_sangre)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-          [nombre, direccion, telefono, contacto_emergencia, fecha_nacimiento, obra_social, sexo, dni, tipo_sangre]
-        );
-        pacienteId = insert.rows[0].id;
-      }
-    }
-
-    // Actualiza solo si le faltan datos críticos
-    const existing = await pool.query(`SELECT dni, tipo_sangre FROM pacientes WHERE id = $1`, [pacienteId]);
-    if (!existing.rows[0].dni || !existing.rows[0].tipo_sangre) {
-      await pool.query(
-        `UPDATE pacientes SET dni = COALESCE(dni, $1), tipo_sangre = COALESCE(tipo_sangre, $2) WHERE id = $3`,
-        [dni, tipo_sangre, pacienteId]
-      );
-    }
-
-    // 🔍 Buscar si ya tiene un turno activo
+    // Buscar si ya tiene un turno activo
     const turnoExistente = await pool.query(`
       SELECT id, motivo_turno
       FROM turnos
@@ -410,17 +419,14 @@ app.post("/turno-nuevo", async (req, res) => {
 
     if (turnoExistente.rowCount > 0) {
       const result = await pool.query('SELECT * FROM pacientes WHERE id = $1', [pacienteId]);
-      const pacienteSeleccionado = result.rows[0];
-
       return res.render("admisiones/turno-confirmar", {
-        pacienteSeleccionado,
+        pacienteSeleccionado: result.rows[0],
         turnoAnterior: turnoExistente.rows[0],
-        nuevoMotivo: motivo_turno,
-        formData: req.body
+        nuevoMotivo: motivo_turno
       });
     }
 
-    // 🟢 Si no hay turno activo, insertar uno nuevo
+    // Si no hay turno activo, insertar uno nuevo
     await pool.query(
       `INSERT INTO turnos (paciente_id, motivo_turno, fecha) VALUES ($1, $2, NOW())`,
       [pacienteId, motivo_turno]
@@ -428,26 +434,21 @@ app.post("/turno-nuevo", async (req, res) => {
 
     res.redirect("/inicio?success=turno");
   } catch (error) {
+    if (error.code === '23505') return res.redirect('/turno?error=El DNI ya está registrado');
     console.error("Error al registrar turno:", error);
     res.status(500).send("Error al registrar el turno");
   }
 });
 
 //manejando el turno de reemplazo
-app.post("/turno-reemplazar", async (req, res) => {
-  const {
-    paciente_id, nombre, direccion, telefono,
-    contacto_emergencia, fecha_nacimiento, obra_social,
-    sexo, motivo_turno, dni, tipo_sangre
-  } = req.body;
+app.post("/turno-reemplazar", soloPaciente, async (req, res) => {
+  const { motivo_turno } = req.body;
 
   try {
-    const pacienteId = paciente_id;
-
     // Reemplazar significa agregar nuevo turno (sin borrar el anterior)
     await pool.query(
       `INSERT INTO turnos (paciente_id, motivo_turno, fecha) VALUES ($1, $2, NOW())`,
-      [pacienteId, motivo_turno]
+      [req.session.usuario.id, motivo_turno]
     );
 
     res.redirect("/inicio?success=turno_reemplazado");
@@ -458,13 +459,14 @@ app.post("/turno-reemplazar", async (req, res) => {
 });
 
 //post de turno confirmado
-app.post("/turno-confirmado", async (req, res) => {
-  const { paciente_id, motivo_turno } = req.body;
+app.post("/turno-confirmado", soloPaciente, async (req, res) => {
+  const { motivo_turno } = req.body;
+  const pacienteId = req.session.usuario.id;
 
   try {
     const existente = await pool.query(`
       SELECT id FROM turnos WHERE paciente_id = $1 ORDER BY fecha DESC LIMIT 1
-    `, [paciente_id]);
+    `, [pacienteId]);
 
     if (existente.rowCount > 0) {
       // Actualiza el turno más reciente en vez de crear uno nuevo
@@ -475,7 +477,7 @@ app.post("/turno-confirmado", async (req, res) => {
       // Si no hay turno previo, lo crea
       await pool.query(
         `INSERT INTO turnos (paciente_id, motivo_turno, fecha) VALUES ($1, $2, NOW())`,
-        [paciente_id, motivo_turno]
+        [pacienteId, motivo_turno]
       );
     }
 
@@ -489,7 +491,7 @@ app.post("/turno-confirmado", async (req, res) => {
 
 
 //Derivación médica 
-app.get("/derivacion", async (req, res) => {
+app.get("/derivacion", soloDoctor, async (req, res) => {
   try {
     await pool.query("SET client_encoding = 'UTF8';");
     const { rows: pacientes } = await pool.query(
@@ -505,7 +507,7 @@ app.get("/derivacion", async (req, res) => {
   }
 });
 
-app.post('/derivacion-nuevo', async (req, res) => {
+app.post('/derivacion-nuevo', soloDoctor, async (req, res) => {
   const { paciente_id, medico_id, motivo_derivacion, especialidad_derivacion } = req.body;
 
   try {
@@ -557,7 +559,7 @@ function calcularEdad(fecha) {
 }
 
 //Listar habitaciones, camas y pacientes disponibles
-app.get("/habitaciones", async (req, res) => {
+app.get("/habitaciones", soloDoctor, async (req, res) => {
   const result = await pool.query(`
     SELECT a.id AS ala_id, a.nombre AS ala,
            h.id AS hab_id, h.nombre AS habitacion,
@@ -645,7 +647,7 @@ app.get("/habitaciones", async (req, res) => {
 
 // Crear habitacion
 
-app.post('/habitaciones', async (req, res) => {
+app.post('/habitaciones', soloDoctor, async (req, res) => {
   const { ala_id, nombre } = req.body;
   try {
     await pool.query(
@@ -660,7 +662,7 @@ app.post('/habitaciones', async (req, res) => {
 });
 
 // Crear cama
-app.post("/camas", async (req, res) => {
+app.post("/camas", soloDoctor, async (req, res) => {
   const { habitacion_id } = req.body;
 
   try {
@@ -703,7 +705,7 @@ app.post("/camas", async (req, res) => {
 });
 
 //Editar cama
-app.post('/camas/:id/edit', async (req, res) => {
+app.post('/camas/:id/edit', soloDoctor, async (req, res) => {
   const { id } = req.params;
   const { estado, sexo, paciente_id } = req.body;
 
@@ -753,7 +755,7 @@ app.post('/camas/:id/edit', async (req, res) => {
 
 
 // Eliminar cama
-app.post('/camas/:id/delete', async (req, res) => {
+app.post('/camas/:id/delete', soloDoctor, async (req, res) => {
   const { id } = req.params;
   try {
     await pool.query(`DELETE FROM camas WHERE id = $1`, [id]);
@@ -765,7 +767,7 @@ app.post('/camas/:id/delete', async (req, res) => {
 });
 
 // Mostrar lista de alas
-app.get("/alas", async (req, res) => {
+app.get("/alas", soloDoctor, async (req, res) => {
   try {
     const { rows: alas } = await pool.query("SELECT id, nombre FROM alas ORDER BY id");
     res.render("habitaciones/alas", {
@@ -781,7 +783,7 @@ app.get("/alas", async (req, res) => {
 });
 
 // Crear nueva ala
-app.post("/alas", async (req, res) => {
+app.post("/alas", soloDoctor, async (req, res) => {
   const { nombre } = req.body;
   try {
     await pool.query("INSERT INTO alas (nombre) VALUES ($1)", [nombre]);
@@ -793,7 +795,7 @@ app.post("/alas", async (req, res) => {
 });
 
 //editar ala
-app.post("/alas/:id/edit", async (req, res) => {
+app.post("/alas/:id/edit", soloDoctor, async (req, res) => {
   const { id } = req.params;
   const { nombre } = req.body;
 
@@ -806,7 +808,7 @@ app.post("/alas/:id/edit", async (req, res) => {
   }
 });
 // Eliminar ala
-app.post("/alas/:id/delete", async (req, res) => {
+app.post("/alas/:id/delete", soloDoctor, async (req, res) => {
   const { id } = req.params;
   try {
     await pool.query("DELETE FROM alas WHERE id = $1", [id]);
@@ -865,7 +867,7 @@ app.post('/emergencia/asignar', async (req, res) => {
 });
 
 //API Pacientes con internación activa por ala
-app.get("/api/pacientes-con-turno", async (req, res) => {
+app.get("/api/pacientes-con-turno", soloDoctor, async (req, res) => {
   const { ala } = req.query;
 
   try {
@@ -895,7 +897,7 @@ app.listen(PUERTO, () => {
 });
 
 // Test de conexión a la base de datos
-app.get("/test-db", async (req, res) => {
+app.get("/test-db", soloDoctor, async (req, res) => {
   try {
     const { rows } = await pool.query("SELECT NOW()");
     res.send(`Conexión OK! Fecha actual: ${rows[0].now}`);

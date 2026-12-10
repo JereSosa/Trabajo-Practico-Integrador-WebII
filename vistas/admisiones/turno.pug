@@ -16,9 +16,6 @@ block contenido
         a(href="#" onclick="mostrarLoginPaciente()" class="text-blue-500 hover:underline") Iniciá sesión
 
     form#form-nuevo(action="/turno-nuevo" method="post" class="space-y-4")
-      if pacienteSeleccionado
-        input(type="hidden" name="paciente_id" value=pacienteSeleccionado.id)
-
       div(class="grid grid-cols-1 md:grid-cols-2 gap-4")
         div
           label.block.text-sm.font-medium Nombre completo:
