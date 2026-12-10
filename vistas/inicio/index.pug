@@ -65,6 +65,26 @@ block contenido
           )
             i.fas.fa-notes-medical.mr-2
             | Historial clínico
-    else
-        // no muestra nada
+    else if usuario && usuario.rol == 'paciente'
+        div(class="mt-12 flex flex-col md:flex-row items-center justify-center gap-6")
+          a(
+            href="/mis-turnos"
+            class="bg-blue-700 hover:bg-blue-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
+          )
+            i.fas.fa-calendar-alt.mr-2
+            | Mis turnos
+
+          a(
+            href="/mi-historial"
+            class="bg-teal-700 hover:bg-teal-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
+          )
+            i.fas.fa-notes-medical.mr-2
+            | Mi historial
+
+          a(
+            href="/mi-perfil"
+            class="bg-indigo-700 hover:bg-indigo-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
+          )
+            i.fas.fa-user-circle.mr-2
+            | Mi perfil
 

@@ -32,6 +32,13 @@ html(lang="es")
           else if usuario.rol === 'paciente'
             | #{usuario.nombre}
         a(href="/logout" class="text-sm text-red-300 hover:underline ml-2") Cerrar sesión
+    //– Navegación del paciente ––
+    if usuario && usuario.rol === 'paciente'
+      nav(class="absolute top-0 left-0 m-2 flex flex-wrap gap-4 text-sm font-semibold" aria-label="Portal del paciente")
+        a(href="/mis-turnos" class="text-blue-300 hover:underline") Mis turnos
+        a(href="/turno" class="text-blue-300 hover:underline") Sacar turno
+        a(href="/mi-historial" class="text-blue-300 hover:underline") Mi historial
+        a(href="/mi-perfil" class="text-blue-300 hover:underline") Mi perfil
     //====================================================================================
     // MENSAJES DE ÉXITO / ERROR (si existen)
     //====================================================================================
@@ -66,6 +73,9 @@ html(lang="es")
       else if success == 'turno'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Turno solicitado con éxito.
+      else if success == 'perfil'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Datos de contacto actualizados.
       else if success == 'turno_cancelado'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Turno cancelado.

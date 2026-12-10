@@ -2,16 +2,11 @@ const express = require('express');
 const pool = require('../configuracion/conexionBD');
 const { soloPaciente } = require('../middlewares/auth');
 const turnos = require('../servicios/turnos');
+const { formatearFecha } = require('../servicios/formato');
 
 const router = express.Router();
 
 const ESTADOS = { pendiente: 'Pendiente', atendido: 'Atendido', cancelado: 'Cancelado' };
-
-const ZONA = 'America/Argentina/Buenos_Aires';
-
-function formatearFecha(fecha) {
-  return fecha ? new Date(fecha).toLocaleString('es-AR', { timeZone: ZONA, dateStyle: 'short', timeStyle: 'short' }) : '–';
-}
 
 // Formulario para sacar un turno
 router.get("/turno", soloPaciente, async (req, res, next) => {

@@ -45,6 +45,7 @@ app.use((req, res, next) => {
 // Rutas
 app.use(require('./rutas/auth'));
 app.use(require('./rutas/turnos'));
+app.use(require('./rutas/portal'));
 app.use(require('./rutas/derivaciones'));
 app.use(require('./rutas/pacientes'));
 app.use(require('./rutas/habitaciones'));
