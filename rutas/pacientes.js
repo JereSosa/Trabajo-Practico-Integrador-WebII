@@ -127,4 +127,48 @@ router.post("/pacientes/:id/eliminar", soloDoctor, async (req, res) => {
   }
 });
 
+// Admisiones (solo médicos)
+router.get("/admisiones", soloDoctor, (req, res) => {
+  res.render("admisiones/formulario");
+});
+
+router.post("/admisiones", soloDoctor, async (req, res) => {
+  const {
+    nombre,
+    direccion,
+    telefono,
+    contacto_emergencia,
+    fecha_nacimiento,
+    obra_social,
+    sexo,
+    dni,
+    tipo_sangre,
+    motivo
+  } = req.body;
+
+  try {
+    // Paciente y derivación se guardan juntos o no se guarda nada
+    await pool.enTransaccion(async (client) => {
+      const result = await client.query(`
+        INSERT INTO pacientes (nombre, direccion, telefono, contacto_emergencia, fecha_nacimiento, obra_social, sexo, dni, tipo_sangre)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+        RETURNING id
+      `, [nombre, direccion, telefono, contacto_emergencia, fecha_nacimiento, obra_social, sexo, dni, tipo_sangre]);
+
+      const pacienteId = result.rows[0].id;
+
+      //Guardar el motivo como derivación genérica
+      await client.query(`
+        INSERT INTO derivaciones (paciente_id, motivo_derivacion, creado_en)
+        VALUES ($1, $2, NOW())
+      `, [pacienteId, motivo]);
+    });
+
+    res.redirect("/inicio?success=admitido");
+  } catch (error) {
+    console.error("Error al registrar admisión:", error);
+    res.status(500).send("Error al registrar paciente admitido.");
+  }
+});
+
 module.exports = router;
