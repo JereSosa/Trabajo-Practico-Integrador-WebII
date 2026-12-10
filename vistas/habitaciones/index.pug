@@ -2,8 +2,8 @@ extends ../layout
 
 block contenido
   header.flex.items-center.justify-center.px-6.py-4.bg-gray-800.shadow-md.mb-8.relative
-    button#menu-btn.absolute.left-6.text-3xl.text-white(type="button")
-      i.fas.fa-bars
+    button#menu-btn.absolute.left-6.text-3xl.text-white(type="button" aria-label="Abrir menú")
+      i.fas.fa-bars(aria-hidden="true")
     h1.text-3xl.font-bold.text-white Gestión de Habitaciones
 
   main.px-6
@@ -29,6 +29,9 @@ block contenido
                         class=`${color} hover:scale-105`
                         data-id=cama.id
                         data-estado=cama.estado
+                        tabindex="0"
+                        role="button"
+                        aria-label=`Cama ${cama.id}, ${cama.estado}`
                       )
                         span.font-bold.text-lg #{cama.id}
                         i.fas.fa-bed.text-2xl.my-1
@@ -39,19 +42,19 @@ block contenido
 
   // Modal
   div#modal.hidden.fixed.inset-0.bg-black.bg-opacity-50.flex.items-center.justify-center.z-50
-    div(style="width: 90%;" class="bg-white text-gray-900 rounded-xl shadow-xl max-w-md p-6 relative")
-      h2.text-xl.font-bold.mb-4 Detalle de Cama
+    div(style="width: 90%;" class="bg-white text-gray-900 rounded-xl shadow-xl max-w-md p-6 relative" role="dialog" aria-modal="true" aria-labelledby="modal-titulo")
+      h2#modal-titulo.text-xl.font-bold.mb-4 Detalle de Cama
       form(method="POST" id="modal-form")
         input(type="hidden" name="id" id="modal-id")
         input(type="hidden" name="sexo" id="modal-sexo")
 
-        label.text-sm.font-semibold Estado
+        label.text-sm.font-semibold(for="modal-estado") Estado
         select#modal-estado(name="estado" class="w-full border rounded px-2 py-1 mb-4 text-black")
           option(value="libre_higienizada") Libre Higienizada
           option(value="ocupada") Ocupada
           option(value="higienizando") Higienizando
 
-        label.text-sm.font-semibold Ficha del Paciente
+        span.text-sm.font-semibold.block Ficha del Paciente
 
         div#paciente-info.hidden.mb-4
           h3.font-semibold.mb-1 Información del Paciente
@@ -76,7 +79,7 @@ block contenido
               span#paciente-motivo.ml-1
 
         div#paciente-select.mb-4
-          label.text-sm.font-semibold Seleccionar Paciente
+          label.text-sm.font-semibold(for="modal-paciente") Seleccionar Paciente
           select#modal-paciente(name="paciente_id" class="w-full border rounded px-2 py-1 text-black")
             option(value="") -- Seleccionar paciente --
             each p in pacientes_disponibles
@@ -126,11 +129,16 @@ block contenido
         });
       });
 
+      let camaActiva = null;
       document.querySelectorAll('.cama-card').forEach(card => {
-        card.addEventListener('click', function () {
-          const id = this.getAttribute('data-id');
-          openModal(id);
+        const abrir = () => { camaActiva = card; openModal(card.getAttribute('data-id')); };
+        card.addEventListener('click', abrir);
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); }
         });
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeModal();
       });
 
       window.openModal = function (id) {
@@ -139,6 +147,7 @@ block contenido
         if (!cama || !cama.estado) return;
 
         document.getElementById('modal').classList.remove('hidden');
+        document.getElementById('modal-estado').focus();
         document.getElementById('modal-id').value = id;
         document.getElementById('modal-estado').value = cama.estado;
         document.getElementById('modal-sexo').value = cama.sexo || '';
@@ -161,7 +170,10 @@ block contenido
       }
 
       window.closeModal = function () {
-        document.getElementById('modal').classList.add('hidden');
+        const modal = document.getElementById('modal');
+        if (modal.classList.contains('hidden')) return;
+        modal.classList.add('hidden');
+        if (camaActiva) camaActiva.focus();
       }
 
       document.getElementById('modal-paciente').addEventListener('change', function () {
