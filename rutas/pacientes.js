@@ -40,7 +40,8 @@ router.get("/pacientes", soloDoctor, async (req, res, next) => {
       pacientes,
       emergencias,
       showSidebar: false,
-      success: req.query.success
+      success: req.query.success,
+      error: req.query.error
     });
   } catch (err) {
     next(err);
@@ -114,10 +115,30 @@ router.post("/pacientes/:id", soloDoctor, async (req, res, next) => {
 
 // Eliminar paciente
 router.post("/pacientes/:id/eliminar", soloDoctor, async (req, res, next) => {
-  const { id } = req.params;
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.redirect("/pacientes?error=Paciente inexistente");
+
   try {
-    await pool.query("DELETE FROM pacientes WHERE id = $1", [id]);
-    res.redirect("/pacientes");
+    // Un paciente con historia clínica (internaciones o cama ocupada) no se puede eliminar
+    const mensaje = await pool.enTransaccion(async (client) => {
+      const paciente = await client.query("SELECT id FROM pacientes WHERE id = $1 FOR UPDATE", [id]);
+      if (paciente.rowCount === 0) return "Paciente inexistente";
+
+      const { rows } = await client.query(`
+        SELECT (EXISTS (SELECT 1 FROM internaciones WHERE paciente_id = $1)
+             OR EXISTS (SELECT 1 FROM camas WHERE paciente_id = $1)) AS tiene_historia
+      `, [id]);
+      if (rows[0].tiene_historia) {
+        return "No se puede eliminar: el paciente tiene historia clínica (internaciones). Dé de alta o cancele la internación.";
+      }
+
+      // Turnos y derivaciones se eliminan en cascada
+      await client.query("DELETE FROM pacientes WHERE id = $1", [id]);
+      return null;
+    });
+
+    if (mensaje) return res.redirect("/pacientes?error=" + encodeURIComponent(mensaje));
+    res.redirect("/pacientes?success=paciente_eliminado");
   } catch (err) {
     next(err);
   }
