@@ -440,24 +440,6 @@ app.post("/turno-nuevo", soloPaciente, async (req, res) => {
   }
 });
 
-//manejando el turno de reemplazo
-app.post("/turno-reemplazar", soloPaciente, async (req, res) => {
-  const { motivo_turno } = req.body;
-
-  try {
-    // Reemplazar significa agregar nuevo turno (sin borrar el anterior)
-    await pool.query(
-      `INSERT INTO turnos (paciente_id, motivo_turno, fecha) VALUES ($1, $2, NOW())`,
-      [req.session.usuario.id, motivo_turno]
-    );
-
-    res.redirect("/inicio?success=turno_reemplazado");
-  } catch (error) {
-    console.error("Error al reemplazar turno:", error);
-    res.status(500).send("Error al reemplazar el turno");
-  }
-});
-
 //post de turno confirmado
 app.post("/turno-confirmado", soloPaciente, async (req, res) => {
   const { motivo_turno } = req.body;

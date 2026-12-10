@@ -6,10 +6,10 @@ block contenido
       i.fas.fa-times.text-xl
 
     h1.text-2xl.font-bold.mb-6 Sacar Turno
-      if pacienteSeleccionado
-        div(class="bg-green-100 text-green-800 font-semibold px-4 py-2 rounded mb-4 border border-green-300 shadow")
-          i.fas.fa-user-check.mr-2
-          | ¡Bienvenido al sistema, #{pacienteSeleccionado.nombre}!
+    if pacienteSeleccionado
+      div(class="bg-green-100 text-green-800 font-semibold px-4 py-2 rounded mb-4 border border-green-300 shadow")
+        i.fas.fa-user-check.mr-2
+        | ¡Bienvenido al sistema, #{pacienteSeleccionado.nombre}!
 
     if !pacienteSeleccionado
       p.text-sm.mb-4.text-gray-600 ¿Ya sos paciente? 
@@ -38,7 +38,6 @@ block contenido
           label.block.text-sm.font-medium Obra Social:
           input(type="text" name="obra_social" value=(pacienteSeleccionado && pacienteSeleccionado.obra_social) || '' class="w-full border p-2 rounded text-gray-900 focus:ring-2 focus:ring-blue-400")
 
-      div(class="grid grid-cols-1 md:grid-cols-2 gap-4")
       div
         label.block.text-sm.font-medium DNI:
         if !pacienteSeleccionado || !pacienteSeleccionado.dni
@@ -60,17 +59,17 @@ block contenido
             option(value="O+") O+
             option(value="O-") O-
         else
-          select(name="tipo_sangre" disabled class="w-full border p-2 rounded text-gray-900 bg-gray-100")
+          input(type="hidden" name="tipo_sangre" value=pacienteSeleccionado.tipo_sangre)
+          select(disabled class="w-full border p-2 rounded text-gray-900 bg-gray-100")
             option(selected)= pacienteSeleccionado.tipo_sangre
 
 
       div
         label.block.text-sm.font-medium Sexo:
         select(name="sexo" required class="w-full border p-2 rounded text-gray-900 focus:ring-2 focus:ring-blue-400")
-          option(value="" disabled selected)
-            #{(pacienteSeleccionado && pacienteSeleccionado.sexo) || 'Seleccioná…'}
-          option(value="M") Masculino
-          option(value="F") Femenino
+          option(value="" disabled selected) Seleccioná…
+          option(value="M" selected=(pacienteSeleccionado && pacienteSeleccionado.sexo === "M")) Masculino
+          option(value="F" selected=(pacienteSeleccionado && pacienteSeleccionado.sexo === "F")) Femenino
 
       div
         label.block.text-sm.font-medium Motivo del Turno:
@@ -78,7 +77,7 @@ block contenido
 
       div.text-right
         button(type="submit" class="bg-blue-500 hover:bg-blue-600 text-white font-semibold text-lg py-2 px-6 rounded")
-          Registrar y Sacar Turno
+          | Registrar y Sacar Turno
 
   script.
     function mostrarLoginPaciente() {

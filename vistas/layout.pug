@@ -210,57 +210,58 @@ html(lang="es")
     //====================================================================================
     script.
       document.addEventListener('DOMContentLoaded', function(){
-        // Toggle login modal
-        const toggle      = document.getElementById('login-toggle');
-        const modal       = document.getElementById('login-modal');
-        const closeBtn    = document.getElementById('login-close');
-        const tabPac      = document.getElementById('tab-paciente');
-        const tabStaff    = document.getElementById('tab-staff');
-        const formPac     = document.getElementById('form-paciente');
-        const formStaff   = document.getElementById('form-staff');
+        // Los elementos del login/registro no existen cuando hay sesión iniciada
+        const $ = id => document.getElementById(id);
+        const alClick = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
 
-        toggle.addEventListener('click', e => {
+        // Toggle login modal
+        const modal     = $('login-modal');
+        const tabPac    = $('tab-paciente');
+        const tabStaff  = $('tab-staff');
+        const formPac   = $('form-paciente');
+        const formStaff = $('form-staff');
+
+        alClick('login-toggle', e => {
           e.stopPropagation();
-          modal.classList.remove('hidden');
+          if (modal) modal.classList.remove('hidden');
         });
-        closeBtn.addEventListener('click', () => modal.classList.add('hidden'));
-        modal.addEventListener('click', e => {
-          if (e.target === modal) modal.classList.add('hidden');
-        });
+        alClick('login-close', () => { if (modal) modal.classList.add('hidden'); });
+        if (modal) {
+          modal.addEventListener('click', e => {
+            if (e.target === modal) modal.classList.add('hidden');
+          });
+        }
 
         // Cambiar pestañas dentro del modal
-        tabPac.addEventListener('click', () => {
-          tabPac.classList.add('border-blue-500','font-semibold');
-          tabPac.classList.remove('text-gray-600');
-          tabStaff.classList.remove('border-blue-500','font-semibold');
-          tabStaff.classList.add('text-gray-600');
-          formPac.classList.remove('hidden');
-          formStaff.classList.add('hidden');
-        });
-        tabStaff.addEventListener('click', () => {
-          tabStaff.classList.add('border-blue-500','font-semibold');
-          tabStaff.classList.remove('text-gray-600');
-          tabPac.classList.remove('border-blue-500','font-semibold');
-          tabPac.classList.add('text-gray-600');
-          formStaff.classList.remove('hidden');
-          formPac.classList.add('hidden');
-        });
+        if (tabPac && tabStaff && formPac && formStaff) {
+          tabPac.addEventListener('click', () => {
+            tabPac.classList.add('border-blue-500','font-semibold');
+            tabPac.classList.remove('text-gray-600');
+            tabStaff.classList.remove('border-blue-500','font-semibold');
+            tabStaff.classList.add('text-gray-600');
+            formPac.classList.remove('hidden');
+            formStaff.classList.add('hidden');
+          });
+          tabStaff.addEventListener('click', () => {
+            tabStaff.classList.add('border-blue-500','font-semibold');
+            tabStaff.classList.remove('text-gray-600');
+            tabPac.classList.remove('border-blue-500','font-semibold');
+            tabPac.classList.add('text-gray-600');
+            formStaff.classList.remove('hidden');
+            formPac.classList.add('hidden');
+          });
+        }
 
         // Abrir/cerra modales de registro STAFF/PACIENTE
-        document.getElementById('enlace-registro-staff').addEventListener('click', e => {
+        const alternarModal = (idEnlace, idModal, mostrar) => alClick(idEnlace, e => {
           e.preventDefault();
-          document.getElementById('registro-staff-modal').classList.remove('hidden');
+          const m = $(idModal);
+          if (m) m.classList.toggle('hidden', !mostrar);
         });
-        document.getElementById('registro-staff-close').addEventListener('click', () => {
-          document.getElementById('registro-staff-modal').classList.add('hidden');
-        });
-        document.getElementById('enlace-registro-paciente').addEventListener('click', e => {
-          e.preventDefault();
-          document.getElementById('registro-paciente-modal').classList.remove('hidden');
-        });
-        document.getElementById('registro-paciente-close').addEventListener('click', () => {
-          document.getElementById('registro-paciente-modal').classList.add('hidden');
-        });
+        alternarModal('enlace-registro-staff', 'registro-staff-modal', true);
+        alternarModal('registro-staff-close', 'registro-staff-modal', false);
+        alternarModal('enlace-registro-paciente', 'registro-paciente-modal', true);
+        alternarModal('registro-paciente-close', 'registro-paciente-modal', false);
 
         // Auto-cerrar el aviso después de 3 segundos
         const aviso = document.getElementById('aviso-mensaje');

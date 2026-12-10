@@ -6,6 +6,9 @@ block contenido
     if success == 'turno'
       div(class="bg-green-600 text-white text-center py-2 px-4 rounded mb-6 font-semibold shadow")
         | ✅ Turno registrado con éxito
+    else if success == 'turno_reemplazado'
+      div(class="bg-green-600 text-white text-center py-2 px-4 rounded mb-6 font-semibold shadow")
+        | ✅ Turno actualizado con éxito
     else if success == 'admitido'
       div(class="bg-green-600 text-white text-center py-2 px-4 rounded mb-6 font-semibold shadow")
         | ✅ Paciente admitido con éxito    
