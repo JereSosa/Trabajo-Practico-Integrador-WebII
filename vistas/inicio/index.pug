@@ -65,6 +65,13 @@ block contenido
           )
             i.fas.fa-notes-medical.mr-2
             | Historial clínico
+
+          a(
+            href="/turnos"
+            class="bg-yellow-600 hover:bg-yellow-700 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
+          )
+            i.fas.fa-calendar-check.mr-2
+            | Agenda de turnos
     else if usuario && usuario.rol == 'paciente'
         div(class="mt-12 flex flex-col md:flex-row items-center justify-center gap-6")
           a(

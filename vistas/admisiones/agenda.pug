@@ -1,0 +1,54 @@
+extends ../layout
+
+block titulo
+  h1.text-3xl.font-bold.mb-6.text-white.mt-20 Agenda de turnos
+
+block contenido
+  a(href="/inicio" class="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded mb-6 inline-block") ← Volver al inicio
+
+  nav.flex.flex-wrap.gap-2.mb-6(aria-label="Filtrar por estado")
+    each etiqueta, clave in { pendiente: 'Pendientes', atendido: 'Atendidos', cancelado: 'Cancelados', todos: 'Todos' }
+      a(
+        href=`/turnos?estado=${clave}`
+        class=(filtro === clave ? 'bg-blue-500 text-white' : 'bg-gray-700 text-gray-200 hover:bg-gray-600') + ' font-semibold py-1 px-4 rounded'
+      )= etiqueta
+
+  if turnos.length
+    table.table-auto.w-full.text-sm.text-left.text-white.border
+      thead
+        tr.bg-gray-700
+          th.px-4.py-2 Fecha y hora
+          th.px-4.py-2 Paciente
+          th.px-4.py-2 DNI
+          th.px-4.py-2 Especialidad
+          th.px-4.py-2 Motivo
+          th.px-4.py-2 Estado
+          th.px-4.py-2 Acciones
+      tbody
+        each t in turnos
+          tr.border-t
+            td.px-4.py-2= formatearFecha(t.fecha_turno)
+            td.px-4.py-2= t.paciente
+            td.px-4.py-2= t.dni || '–'
+            td.px-4.py-2= t.especialidad || '–'
+            td.px-4.py-2= t.motivo_turno
+            td.px-4.py-2
+              if t.estado === 'pendiente'
+                span.bg-yellow-500.text-gray-900.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
+              else if t.estado === 'atendido'
+                span.bg-green-600.text-white.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
+                if t.medico
+                  span.block.text-xs.text-gray-300.mt-1 Dr. #{t.medico}
+              else
+                span.bg-gray-500.text-white.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
+            td.px-4.py-2
+              if t.estado === 'pendiente'
+                .flex.gap-2
+                  form(method="post" action=`/turnos/${t.id}/atender?estado=${filtro}`)
+                    button(type="submit" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-1 px-3 rounded") Atender
+                  form(method="post" action=`/turnos/${t.id}/cancelar?estado=${filtro}` onsubmit="return confirm('¿Cancelar este turno?')")
+                    button(type="submit" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-1 px-3 rounded") Cancelar
+              else
+                | –
+  else
+    p.text-white No hay turnos para mostrar.

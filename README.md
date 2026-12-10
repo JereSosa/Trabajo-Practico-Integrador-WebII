@@ -55,14 +55,15 @@ configuracion/          Conexión a PostgreSQL (conexionBD.js) y store de sesion
 middlewares/auth.js     Control de acceso por rol: requiereRol, soloDoctor, soloPaciente
 rutas/                  Un router por módulo:
   auth.js                 inicio, registro, login, logout y proceso de ingreso
-  turnos.js               turnos de pacientes
+  turnos.js               turnos: pedido, cancelación del paciente y agenda de los médicos
+  portal.js               portal del paciente: mi perfil y mi historial
   derivaciones.js         derivaciones médicas
   pacientes.js            pacientes y admisiones
   habitaciones.js         habitaciones, camas y alas
   emergencias.js          emergencias: paciente NN, internación y cama de emergencia
   historial.js            historial clínico (listado y detalle de altas)
   api.js                  endpoints /api y /test-db
-servicios/              Lógica con SQL reutilizable (emergencias y altas), usada por las rutas dentro de una transacción
+servicios/              Lógica con SQL reutilizable (emergencias, altas, turnos y portal del paciente), usada por las rutas dentro de una transacción
 vistas/                 Plantillas Pug (layout.pug es la base compartida)
 respaldo/hospital.sql   Script de la base de datos
 ```
@@ -82,7 +83,7 @@ Para agregar un cambio, crear el siguiente archivo numerado (por ejemplo `003_de
 
 ## Roles y flujo para probar
 
-- **Paciente:** registrarse desde "Ingresar" > "Regístrate", iniciar sesión y sacar un turno en `/turno`.
+- **Paciente:** registrarse desde "Ingresar" > "Regístrate", iniciar sesión y usar el portal del paciente (ver más abajo).
 - **Médico (staff):** registrarse con el código de staff (`CODIGO_REGISTRO_STAFF`) e iniciar sesión. Desde ahí puede usar habitaciones (`/habitaciones`), alas (`/alas`), pacientes (`/pacientes`), admisiones (`/admisiones`), derivaciones (`/derivacion`) e historial clínico (`/historial`).
 - **Emergencia (pública):** `/emergencia` no requiere iniciar sesión y asigna una cama libre de la sala de emergencias según el sexo indicado. Crea un paciente NN (sin identificar, "NN-<id>") con su internación activa; la cama queda ocupada por ese paciente.
 
@@ -90,5 +91,21 @@ Para agregar un cambio, crear el siguiente archivo numerado (por ejemplo `003_de
 
 - **Dar de alta:** el médico abre una cama ocupada en `/habitaciones` y usa "Dar de alta" (tipo de alta, diagnóstico final, indicaciones, receta y seguimiento). En una sola transacción se registra el alta en `historial_clinico`, se cierra la internación (y la emergencia, si la hubo) y la cama pasa a "higienizando". Una cama con internación activa no se libera desde el formulario de edición.
 - **Historial clínico (`/historial`, solo médicos):** listado de altas con búsqueda por nombre o DNI (`?q=`) y detalle en `/historial/:id`: datos del paciente, ingreso, quién lo internó, quién lo derivó (con especialidad y motivo), alta, médico de alta y duración de la estadía. Se lee desde la vista `vista_historial_clinico` (migración 004).
+
+## Portal del paciente y agenda de turnos
+
+Al iniciar sesión, el paciente entra a `/mis-turnos`. Rutas (solo rol paciente):
+
+- `GET /turno` y `POST /turno-nuevo`: pedir un turno con fecha y hora futuras, especialidad y motivo. Se puede tener más de un turno pendiente.
+- `GET /mis-turnos`: turnos propios (pendientes primero), con estado y "Atendido por Dr. X" cuando corresponde. `POST /mis-turnos/:id/cancelar` cancela un turno propio que siga pendiente.
+- `GET /mi-perfil` y `POST /mi-perfil`: datos personales de solo lectura y edición de los datos de contacto (teléfono, dirección, contacto de emergencia y obra social). El email, el DNI, el sexo, la fecha de nacimiento y el tipo de sangre no se editan desde acá.
+- `GET /mi-historial`: internaciones, altas (diagnóstico, indicaciones, receta, seguimiento y médico), derivaciones y turnos atendidos. La sección de estudios queda como marcador hasta que existan.
+
+Para los médicos:
+
+- `GET /turnos`: agenda de turnos con filtro `?estado=pendiente|atendido|cancelado|todos` (por defecto, pendientes con los de hoy en adelante primero).
+- `POST /turnos/:id/atender`: marca el turno como atendido por el médico de la sesión. `POST /turnos/:id/cancelar`: lo cancela. Ambas solo aplican a turnos pendientes.
+
+Los estados, la fecha pedida y el médico que atendió viven en la tabla `turnos` (migración 005).
 
 Las rutas de cada rol están protegidas: si no se tiene el rol correspondiente, los GET redirigen a `/inicio?error=acceso_denegado` y el resto de los métodos responden 403.

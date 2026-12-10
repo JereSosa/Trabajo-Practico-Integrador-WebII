@@ -69,7 +69,50 @@ async function cancelarTurnoPaciente(client, { turnoId, pacienteId }) {
   return rowCount === 1;
 }
 
+const ESTADOS_AGENDA = ['pendiente', 'atendido', 'cancelado', 'todos'];
+
+// Agenda de los médicos: por defecto los pendientes, los de hoy en adelante primero y luego los vencidos
+async function listarAgenda(client, estado = 'pendiente') {
+  const filtro = ESTADOS_AGENDA.includes(estado) ? estado : 'pendiente';
+  const { rows } = await client.query(
+    `SELECT t.id, t.fecha_turno, t.especialidad, t.motivo_turno, t.estado, t.atendido_en,
+            p.id AS paciente_id, p.nombre AS paciente, p.dni,
+            m.nombre AS medico
+     FROM turnos t
+     JOIN pacientes p ON p.id = t.paciente_id
+     LEFT JOIN medicos m ON m.id = t.medico_id
+     WHERE $1 = 'todos' OR t.estado = $1
+     ORDER BY (t.estado = 'pendiente') DESC,
+              (t.fecha_turno >= date_trunc('day', now() AT TIME ZONE '${ZONA}') AT TIME ZONE '${ZONA}') DESC,
+              CASE WHEN t.estado = 'pendiente' THEN t.fecha_turno END ASC,
+              t.fecha_turno DESC, t.id DESC
+     LIMIT 200`,
+    [filtro]
+  );
+  return { filtro, turnos: rows };
+}
+
+// El médico atiende un turno pendiente: queda registrado quién lo atendió y cuándo
+async function atenderTurno(client, { turnoId, medicoId }) {
+  const { rowCount } = await client.query(
+    `UPDATE turnos SET estado = 'atendido', medico_id = $2, atendido_en = now()
+     WHERE id = $1 AND estado = 'pendiente'`,
+    [turnoId, medicoId]
+  );
+  return rowCount === 1;
+}
+
+// El médico cancela cualquier turno que siga pendiente
+async function cancelarTurnoMedico(client, turnoId) {
+  const { rowCount } = await client.query(
+    "UPDATE turnos SET estado = 'cancelado' WHERE id = $1 AND estado = 'pendiente'",
+    [turnoId]
+  );
+  return rowCount === 1;
+}
+
 module.exports = {
-  ESPECIALIDADES, ahoraLocal, validarTurno, crearTurno,
-  listarTurnosPaciente, cancelarTurnoPaciente
+  ESPECIALIDADES, ESTADOS_AGENDA, ahoraLocal, validarTurno, crearTurno,
+  listarTurnosPaciente, cancelarTurnoPaciente,
+  listarAgenda, atenderTurno, cancelarTurnoMedico
 };

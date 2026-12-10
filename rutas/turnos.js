@@ -1,6 +1,6 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
-const { soloPaciente } = require('../middlewares/auth');
+const { soloPaciente, soloDoctor } = require('../middlewares/auth');
 const turnos = require('../servicios/turnos');
 const { formatearFecha } = require('../servicios/formato');
 
@@ -93,6 +93,56 @@ router.post("/mis-turnos/:id/cancelar", soloPaciente, async (req, res, next) => 
     const cancelado = await turnos.cancelarTurnoPaciente(pool, { turnoId, pacienteId: req.session.usuario.id });
     if (!cancelado) return res.redirect('/mis-turnos?error=No se puede cancelar ese turno');
     res.redirect('/mis-turnos?success=turno_cancelado');
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Agenda de turnos para los médicos (?estado=pendiente|atendido|cancelado|todos)
+router.get("/turnos", soloDoctor, async (req, res, next) => {
+  try {
+    const { filtro, turnos: lista } = await turnos.listarAgenda(pool, req.query.estado);
+    res.render("admisiones/agenda", {
+      turnos: lista,
+      filtro,
+      estados: ESTADOS,
+      formatearFecha,
+      success: req.query.success,
+      error: req.query.error
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Vuelve a la agenda conservando el filtro que se estaba usando
+function volverAgenda(req, res, mensaje) {
+  const filtro = turnos.ESTADOS_AGENDA.includes(req.query.estado) ? req.query.estado : 'pendiente';
+  res.redirect(`/turnos?estado=${filtro}&${mensaje}`);
+}
+
+// El médico de la sesión marca el turno como atendido
+router.post("/turnos/:id/atender", soloDoctor, async (req, res, next) => {
+  const turnoId = Number(req.params.id);
+  if (!Number.isInteger(turnoId)) return volverAgenda(req, res, 'error=Turno inexistente');
+
+  try {
+    const atendido = await turnos.atenderTurno(pool, { turnoId, medicoId: req.session.usuario.id });
+    if (!atendido) return volverAgenda(req, res, 'error=El turno ya no está pendiente');
+    volverAgenda(req, res, 'success=turno_atendido');
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/turnos/:id/cancelar", soloDoctor, async (req, res, next) => {
+  const turnoId = Number(req.params.id);
+  if (!Number.isInteger(turnoId)) return volverAgenda(req, res, 'error=Turno inexistente');
+
+  try {
+    const cancelado = await turnos.cancelarTurnoMedico(pool, turnoId);
+    if (!cancelado) return volverAgenda(req, res, 'error=El turno ya no está pendiente');
+    volverAgenda(req, res, 'success=turno_cancelado');
   } catch (err) {
     next(err);
   }
