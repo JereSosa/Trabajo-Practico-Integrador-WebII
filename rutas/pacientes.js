@@ -9,10 +9,10 @@ const router = express.Router();
 router.get("/pacientes", soloDoctor, async (req, res, next) => {
   try {
     const { rows: pacientes } = await pool.query(`
-      SELECT p.id, p.nombre, p.telefono,
+      SELECT p.id, p.nombre, p.telefono, p.es_nn,
              m.nombre AS medico_derivante,
              COALESCE(
-               (SELECT motivo FROM internaciones WHERE paciente_id = p.id AND fecha_egreso IS NULL ORDER BY fecha_ingreso DESC LIMIT 1),
+               (SELECT motivo FROM internaciones WHERE paciente_id = p.id AND estado = 'activa' ORDER BY fecha_ingreso DESC LIMIT 1),
                (SELECT motivo_derivacion FROM derivaciones WHERE paciente_id = p.id ORDER BY creado_en DESC LIMIT 1),
                (SELECT motivo_turno FROM turnos WHERE paciente_id = p.id ORDER BY fecha DESC LIMIT 1)
              ) AS motivo,
@@ -30,9 +30,10 @@ router.get("/pacientes", soloDoctor, async (req, res, next) => {
     `);
 
     const { rows: emergencias } = await pool.query(`
-      SELECT sexo, motivo, cama_id
-      FROM emergencias
-      ORDER BY id DESC
+      SELECT e.sexo, e.motivo, e.cama_id, e.estado, p.nombre AS paciente
+      FROM emergencias e
+      JOIN pacientes p ON p.id = e.paciente_id
+      ORDER BY e.id DESC
       LIMIT 10;
     `);
 

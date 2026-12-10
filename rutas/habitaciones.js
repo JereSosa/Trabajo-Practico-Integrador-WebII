@@ -24,7 +24,8 @@ router.get("/habitaciones", soloDoctor, async (req, res) => {
            h.id AS hab_id, h.nombre AS habitacion,
            c.id AS cama_id, c.estado, c.sexo,
            p.id AS paciente_id, p.nombre AS paciente_nombre, p.dni, p.tipo_sangre, p.sexo AS paciente_sexo,
-           p.fecha_nacimiento, d.motivo_derivacion, t.motivo_turno
+           p.fecha_nacimiento, p.es_nn, d.motivo_derivacion, t.motivo_turno,
+           (SELECT motivo FROM internaciones WHERE paciente_id = p.id AND estado = 'activa' LIMIT 1) AS motivo_internacion
     FROM alas a
     LEFT JOIN habitaciones h ON h.ala_id = a.id
     LEFT JOIN camas c ON c.habitacion_id = h.id
@@ -52,8 +53,9 @@ router.get("/habitaciones", soloDoctor, async (req, res) => {
         dni: r.dni,
         tipo_sangre: r.tipo_sangre,
         sexo: r.paciente_sexo,
+        es_nn: r.es_nn,
         edad: r.fecha_nacimiento ? calcularEdad(r.fecha_nacimiento) : '-',
-        motivo: r.motivo_derivacion || r.motivo_turno || 'Emergencia'
+        motivo: r.motivo_internacion || r.motivo_derivacion || r.motivo_turno || 'Emergencia'
       } : null;
 
       const cama = {
@@ -82,7 +84,8 @@ router.get("/habitaciones", soloDoctor, async (req, res) => {
     SELECT id, nombre, dni, tipo_sangre, sexo, fecha_nacimiento,
       (SELECT motivo_derivacion FROM derivaciones WHERE paciente_id = pacientes.id ORDER BY creado_en DESC LIMIT 1) as motivo_derivacion
     FROM pacientes
-    WHERE id NOT IN (SELECT paciente_id FROM camas WHERE paciente_id IS NOT NULL)
+    WHERE NOT es_nn
+      AND id NOT IN (SELECT paciente_id FROM camas WHERE paciente_id IS NOT NULL)
     ORDER BY nombre
   `)).rows;
 
@@ -100,6 +103,7 @@ router.get("/habitaciones", soloDoctor, async (req, res) => {
     pacientes_disponibles,
     showSidebar: true,
     success: req.query.success,
+    nn: typeof req.query.nn === 'string' && /^NN-d+$/.test(req.query.nn) ? req.query.nn : null,
     error: req.query.error
   });
 });
@@ -185,6 +189,19 @@ router.post('/camas/:id/edit', soloDoctor, async (req, res) => {
       const esEmergencia = ala.toLowerCase().includes('emergencia');
       const liberar = estado === 'libre_higienizada' || estado === 'higienizando';
 
+      // Una internación activa no se cierra liberando la cama: se da de alta (o se cancela)
+      if (liberar && ocupanteActual) {
+        const activa = await client.query(
+          "SELECT 1 FROM internaciones WHERE paciente_id = $1 AND estado = 'activa'",
+          [ocupanteActual]
+        );
+        if (activa.rowCount) return 'Esta cama tiene una internación activa: use "Dar de alta" o cancele la internación.';
+      }
+
+      if (!liberar && !pacienteNuevo && !ocupanteActual) {
+        return 'Seleccione un paciente para ocupar la cama.';
+      }
+
       if (!liberar && pacienteNuevo) {
         if (ocupanteActual && ocupanteActual !== pacienteNuevo) return 'cama_ocupada';
         const otra = await client.query(
@@ -227,29 +244,34 @@ router.post('/camas/:id/edit', soloDoctor, async (req, res) => {
       );
 
       // Historial de estadías en internaciones
-      if (liberar && ocupanteActual) {
+      if (pacienteFinal && pacienteFinal !== ocupanteActual) {
+        // Cancela estadías abiertas que hayan quedado de una internación anterior
         await client.query(
-          'UPDATE internaciones SET fecha_egreso = NOW() WHERE paciente_id = $1 AND fecha_egreso IS NULL',
-          [ocupanteActual]
-        );
-      } else if (pacienteFinal && pacienteFinal !== ocupanteActual) {
-        // Cierra estadías abiertas que hayan quedado de una internación anterior
-        await client.query(
-          'UPDATE internaciones SET fecha_egreso = NOW() WHERE paciente_id = $1 AND fecha_egreso IS NULL',
+          "UPDATE internaciones SET fecha_egreso = NOW(), estado = 'cancelada' WHERE paciente_id = $1 AND estado = 'activa'",
           [pacienteFinal]
         );
+        const derivacion = await client.query(
+          'SELECT id, motivo_derivacion FROM derivaciones WHERE paciente_id = $1 ORDER BY creado_en DESC, id DESC LIMIT 1',
+          [pacienteFinal]
+        );
+        const d = derivacion.rows[0];
+        const medico = req.session.usuario;
         await client.query(`
-          INSERT INTO internaciones (paciente_id, habitacion_id, motivo)
-          VALUES ($1, $2, COALESCE(
-            (SELECT motivo_derivacion FROM derivaciones WHERE paciente_id = $1 ORDER BY creado_en DESC LIMIT 1),
-            'Sin especificar'))
-        `, [pacienteFinal, habitacion_id]);
+          INSERT INTO internaciones (paciente_id, habitacion_id, cama_id, motivo, origen, derivacion_id, medico_ingreso_id)
+          VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `, [
+          pacienteFinal, habitacion_id, id,
+          d ? d.motivo_derivacion : 'Sin especificar',
+          d ? 'derivacion' : 'admision',
+          d ? d.id : null,
+          medico && medico.rol === 'doctor' ? medico.id : null
+        ]);
       }
 
       return null;
     });
 
-    res.redirect(error ? '/habitaciones?error=' + error : '/habitaciones');
+    res.redirect(error ? '/habitaciones?error=' + encodeURIComponent(error) : '/habitaciones');
   } catch (err) {
     console.error("Error al editar cama:", err);
     res.redirect('/habitaciones?error=fallo_edit');

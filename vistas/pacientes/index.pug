@@ -21,7 +21,10 @@ block contenido
         each p in pacientes
           tr.border-t
             td.px-4.py-2= p.id
-            td.px-4.py-2= p.nombre
+            td.px-4.py-2
+              = p.nombre
+              if p.es_nn
+                span.ml-2.bg-red-600.text-white.text-xs.font-bold.px-2.py-1.rounded(title="Paciente sin identificar (emergencia)") NN
             td.px-4.py-2= p.telefono
             td.px-4.py-2= p.medico_derivante || '–'
             td.px-4.py-2= p.motivo || 'Sin motivo'
@@ -43,12 +46,15 @@ block contenido
     table.table-auto.w-full.text-sm.text-left.text-white.border-collapse.border.border-gray-700.rounded-md.overflow-hidden
       thead.bg-gray-700
         tr
+          th.px-4.py-2.border.border-gray-600.text-left Paciente
           th.px-4.py-2.border.border-gray-600.text-center Sexo
           th.px-4.py-2.border.border-gray-600.text-center Cama ID
           th.px-4.py-2.border.border-gray-600.text-left Motivo
+          th.px-4.py-2.border.border-gray-600.text-center Estado
       tbody
         each e in emergencias
           tr.bg-gray-800(class="hover:bg-gray-700")
+            td.px-4.py-2.border.border-gray-700.text-left= e.paciente
             td.px-4.py-2.border.border-gray-700.text-center
               if e.sexo === 'M'
                 span.bg-blue-500.text-white.px-2.py-1.rounded.text-xs.font-semibold Masculino
@@ -58,5 +64,6 @@ block contenido
                 span.bg-gray-500.text-white.px-2.py-1.rounded.text-xs.font-semibold Sin definir
             td.px-4.py-2.border.border-gray-700.text-center= e.cama_id
             td.px-4.py-2.border.border-gray-700.text-left= e.motivo
+            td.px-4.py-2.border.border-gray-700.text-center= e.estado === 'activa' ? 'Activa' : 'Cerrada'
   else
     p.text-gray-400.mt-4 No hay emergencias registradas.

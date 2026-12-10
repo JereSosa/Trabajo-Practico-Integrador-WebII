@@ -1,5 +1,6 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
+const { asignarEmergencia } = require('../servicios/emergencias');
 
 const router = express.Router();
 
@@ -10,46 +11,28 @@ router.get('/emergencia', (req, res) => {
 
 // Procesar formulario de emergencia
 router.post('/emergencia/asignar', async (req, res, next) => {
-  const { motivo, sexo } = req.body;
+  const sexo = req.body.sexo;
+  const motivo = (req.body.motivo || '').trim();
   const SIN_CAMAS = '/emergencia?error=No hay camas de emergencia disponibles';
 
   if (sexo !== 'M' && sexo !== 'F') return res.redirect('/emergencia?error=Sexo inválido');
+  if (!motivo) return res.redirect('/emergencia?error=Indique el motivo de la emergencia');
+
+  // Si quien registra es un médico con sesión, queda como quien ingresó al paciente
+  const usuario = req.session.usuario;
+  const medicoId = usuario && usuario.rol === 'doctor' ? usuario.id : null;
 
   try {
-    // Selección, registro y ocupación de la cama en una sola transacción
-    const camaId = await pool.enTransaccion(async (client) => {
-      // Cama libre e higienizada en Emergencias del mismo sexo (o sin sexo asignado).
-      // FOR UPDATE SKIP LOCKED evita que dos pedidos simultáneos tomen la misma cama.
-      const result = await client.query(`
-        SELECT camas.id
-        FROM camas
-        JOIN habitaciones ON habitaciones.id = camas.habitacion_id
-        JOIN alas ON alas.id = habitaciones.ala_id
-        WHERE alas.nombre ILIKE 'Emergencias'
-          AND camas.estado = 'libre_higienizada'
-          AND (camas.sexo IS NULL OR camas.sexo = $1)
-        ORDER BY camas.id
-        LIMIT 1
-        FOR UPDATE OF camas SKIP LOCKED
-      `, [sexo]);
+    // Paciente NN, internación, emergencia y cama se guardan juntos o no se guarda nada
+    const resultado = await pool.enTransaccion(client =>
+      asignarEmergencia(client, { motivo, sexo, medicoId })
+    );
 
-      if (result.rows.length === 0) return null;
-      const id = result.rows[0].id;
+    if (!resultado) return res.redirect(SIN_CAMAS);
 
-      await client.query(
-        'INSERT INTO emergencias (motivo, sexo, cama_id) VALUES ($1, $2, $3)',
-        [motivo, sexo, id]
-      );
-      await client.query(
-        "UPDATE camas SET estado = 'ocupada', sexo = $1 WHERE id = $2",
-        [sexo, id]
-      );
-      return id;
-    });
-
-    if (!camaId) return res.redirect(SIN_CAMAS);
-
-    res.redirect('/habitaciones?emergencia_ok=1');
+    // /habitaciones es solo para médicos; el resto vuelve al inicio con el mismo aviso
+    const destino = medicoId ? '/habitaciones' : '/inicio';
+    res.redirect(destino + '?success=emergencia&nn=' + encodeURIComponent(resultado.nombre));
   } catch (err) {
     next(err);
   }

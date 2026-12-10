@@ -29,6 +29,7 @@ router.get("/", (req, res) => res.redirect("/inicio"));
 router.get('/inicio', (req, res) => {
   res.render('inicio/index', {
     success: req.query.success,
+    nn: /^NN-\d+$/.test(req.query.nn) ? req.query.nn : null,
     error: req.query.error,
     showSidebar: false
   });

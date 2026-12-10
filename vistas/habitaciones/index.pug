@@ -58,6 +58,7 @@ block contenido
 
         div#paciente-info.hidden.mb-4
           h3.font-semibold.mb-1 Información del Paciente
+          span#paciente-nn.hidden.inline-block.bg-red-600.text-white.text-xs.font-bold.px-2.py-1.rounded.mb-1(title="Paciente sin identificar (emergencia)") NN
           ul.text-sm.text-gray-700
             li
               strong Nombre:
@@ -234,6 +235,7 @@ block contenido
           document.getElementById('paciente-edad').textContent = cama.paciente.edad || '-';
           document.getElementById('paciente-sexo').textContent = cama.paciente.sexo || '-';
           document.getElementById('paciente-motivo').textContent = cama.paciente.motivo || '-';
+          document.getElementById('paciente-nn').classList.toggle('hidden', !cama.paciente.es_nn);
           document.getElementById('paciente-select').classList.add('hidden');
         } else {
           document.getElementById('paciente-info').classList.add('hidden');
@@ -260,6 +262,7 @@ block contenido
           document.getElementById('paciente-edad').textContent = paciente.fecha_nacimiento ? calcularEdadJs(paciente.fecha_nacimiento) : '-';
           document.getElementById('paciente-sexo').textContent = paciente.sexo || '-';
           document.getElementById('paciente-motivo').textContent = paciente.motivo_derivacion || 'Emergencia';
+          document.getElementById('paciente-nn').classList.add('hidden');
           document.getElementById('paciente-select').classList.add('hidden');
         }
       });
