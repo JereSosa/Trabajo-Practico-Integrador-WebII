@@ -88,6 +88,21 @@ html(lang="es")
       else if success == 'evaluacion_medica'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Evaluación médica registrada.
+      else if success == 'estudio_solicitado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Estudio solicitado.
+      else if success == 'resultado_cargado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Resultado cargado: el estudio quedó realizado.
+      else if success == 'estudio_cancelado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Estudio cancelado.
+      else if success == 'medicacion_indicada'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Medicación indicada.
+      else if success == 'medicacion_suspendida'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Medicación suspendida.
       else if success == 'turno_cancelado'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Turno cancelado.
