@@ -37,10 +37,12 @@ router.get('/internaciones/:id', soloDoctor, async (req, res, next) => {
     const ficha = await internaciones.obtenerFicha(pool, id);
     if (!ficha) return next();
     const evaluacionesEnfermeria = await internaciones.listarEvaluacionesEnfermeria(pool, id);
+    const evaluacionesMedicas = await internaciones.listarEvaluacionesMedicas(pool, id);
 
     res.render('internaciones/ficha', {
       ficha,
       evaluacionesEnfermeria,
+      evaluacionesMedicas,
       edad: calcularEdad(ficha.fecha_nacimiento),
       origenes: ORIGENES,
       estados: ESTADOS,
@@ -85,6 +87,24 @@ router.post('/internaciones/:id/enfermeria', soloDoctor, async (req, res, next) 
       internaciones.registrarEvaluacionEnfermeria(client, id, req.session.usuario.id, datos));
     if (resultado.error) return volver(res, id, 'error', resultado.error);
     volver(res, id, 'success', 'enfermeria');
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Nueva evaluación médica (diagnóstico, plan de tratamiento y observaciones)
+router.post('/internaciones/:id/evaluacion-medica', soloDoctor, async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return next();
+
+  const datos = internaciones.validarEvaluacionMedica(req.body);
+  if (datos.error) return volver(res, id, 'error', datos.error);
+
+  try {
+    const resultado = await pool.enTransaccion(client =>
+      internaciones.registrarEvaluacionMedica(client, id, req.session.usuario.id, datos));
+    if (resultado.error) return volver(res, id, 'error', resultado.error);
+    volver(res, id, 'success', 'evaluacion_medica');
   } catch (err) {
     next(err);
   }

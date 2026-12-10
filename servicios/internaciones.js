@@ -169,7 +169,45 @@ async function listarEvaluacionesEnfermeria(client, internacionId) {
   return rows;
 }
 
+// Valida una evaluación médica: el diagnóstico es obligatorio, el resto es opcional
+function validarEvaluacionMedica(body) {
+  const diagnostico = texto(body.diagnostico);
+  if (!diagnostico) return { error: 'El diagnóstico es obligatorio.' };
+  const datos = { diagnostico };
+  for (const campo of ['diagnostico', 'plan_tratamiento', 'observaciones']) {
+    const valor = texto(body[campo]);
+    if (valor.length > MAX_TEXTO) return { error: 'El campo ' + campo.replace(/_/g, ' ') + ' es demasiado largo (máximo ' + MAX_TEXTO + ' caracteres).' };
+    datos[campo] = valor || null;
+  }
+  return datos;
+}
+
+// Agrega una evaluación médica a una internación activa (el médico es quien tiene la sesión)
+async function registrarEvaluacionMedica(client, internacionId, medicoId, datos) {
+  const { error } = await internacionActiva(client, internacionId);
+  if (error) return { error };
+
+  await client.query(`
+    INSERT INTO evaluaciones_medicas (internacion_id, medico_id, diagnostico, plan_tratamiento, observaciones)
+    VALUES ($1, $2, $3, $4, $5)
+  `, [internacionId, medicoId, datos.diagnostico, datos.plan_tratamiento, datos.observaciones]);
+  return { ok: true };
+}
+
+// Evaluaciones médicas de la internación, la más reciente primero
+async function listarEvaluacionesMedicas(client, internacionId) {
+  const { rows } = await client.query(`
+    SELECT e.*, m.nombre AS medico_nombre, m.especialidad AS medico_especialidad
+    FROM evaluaciones_medicas e
+    JOIN medicos m ON m.id = e.medico_id
+    WHERE e.internacion_id = $1
+    ORDER BY e.fecha DESC, e.id DESC
+  `, [internacionId]);
+  return rows;
+}
+
 module.exports = {
   MAX_TEXTO, texto, obtenerFicha, internacionActiva, validarAntecedentes, guardarAntecedentes,
-  validarEvaluacionEnfermeria, registrarEvaluacionEnfermeria, listarEvaluacionesEnfermeria
+  validarEvaluacionEnfermeria, registrarEvaluacionEnfermeria, listarEvaluacionesEnfermeria,
+  validarEvaluacionMedica, registrarEvaluacionMedica, listarEvaluacionesMedicas
 };
