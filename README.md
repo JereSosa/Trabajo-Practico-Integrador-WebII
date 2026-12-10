@@ -26,10 +26,17 @@ PostgreSQL
 
 Instalación y configuración
 
-crear un archivo .env con los datos: 
-'DATABASE_URL=postgres://usuario:contraseña@localhost:5432/his_db
-CODIGO_REGISTRO_STAFF=SOYMEDICO2024
-PUERTO=3000'
+1) Instalar dependencias (la carpeta node_modules no se versiona):
+
+    pnpm install   (o: npm install)
+
+2) Crear un archivo `.env` en la raíz (no se versiona) con estas variables:
+
+| Variable | Descripción | Ejemplo |
+|---|---|---|
+| `DATABASE_URL` | Cadena de conexión a PostgreSQL | `postgres://usuario:contraseña@localhost:5432/his_db` |
+| `CODIGO_REGISTRO_STAFF` | Código para registrar personal médico | `SOYMEDICO2024` |
+| `PUERTO` | Puerto local del servidor | `3000` |
 
 Crear la base de datos con postgre
 Como lo hice yo: 1) haber instalado postgreSQL
@@ -39,4 +46,4 @@ A) psql -U postgres -d his_db -f respaldo/hospital.sql
 B) te deberia preguntrar tu contraseña de postgres y cargarte la base de datos
 
 una vez terminado en una nueva terminal bash ejecutar el comando:
-node app.js y entrar a la primera pagina http://localhost:3000/inicio
+npm start (o npm run dev para recargar al guardar) y entrar a la primera pagina http://localhost:3000/inicio
