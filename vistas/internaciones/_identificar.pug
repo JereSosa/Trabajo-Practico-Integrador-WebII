@@ -1,0 +1,30 @@
+//- Sección "Identificar paciente" de la ficha de un paciente NN (usa f)
+section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
+  h2.text-xl.font-bold.mb-1.text-blue-300 Identificar paciente
+  p.text-xs.text-gray-400.mb-4 Si el DNI ya pertenece a un paciente registrado, la internación se fusiona con su historia y se elimina el registro NN.
+  form(method="POST" action=`/internaciones/${f.id}/identificar`)
+    .grid.gap-4.mb-4(class="grid-cols-1 md:grid-cols-2")
+      div
+        label.text-sm.font-semibold.block.mb-1(for="idn-nombre") Nombre completo *
+        input#idn-nombre(type="text" name="nombre" required maxlength="100" class="w-full border rounded px-2 py-1 text-black")
+      div
+        label.text-sm.font-semibold.block.mb-1(for="idn-dni") DNI *
+        input#idn-dni(type="text" name="dni" required inputmode="numeric" pattern="\\d{7,8}" maxlength="8" class="w-full border rounded px-2 py-1 text-black")
+      div
+        label.text-sm.font-semibold.block.mb-1(for="idn-sexo") Sexo *
+        select#idn-sexo(name="sexo" required class="w-full border rounded px-2 py-1 text-black")
+          option(value="M" selected=f.sexo === 'M') Masculino
+          option(value="F" selected=f.sexo === 'F') Femenino
+      div
+        label.text-sm.font-semibold.block.mb-1(for="idn-nacimiento") Fecha de nacimiento *
+        input#idn-nacimiento(type="date" name="fecha_nacimiento" required min="1900-01-01" class="w-full border rounded px-2 py-1 text-black")
+      div
+        label.text-sm.font-semibold.block.mb-1(for="idn-telefono") Teléfono
+        input#idn-telefono(type="text" name="telefono" maxlength="30" class="w-full border rounded px-2 py-1 text-black")
+      div
+        label.text-sm.font-semibold.block.mb-1(for="idn-obra") Obra social
+        input#idn-obra(type="text" name="obra_social" maxlength="100" class="w-full border rounded px-2 py-1 text-black")
+      div(class="md:col-span-2")
+        label.text-sm.font-semibold.block.mb-1(for="idn-contacto") Contacto de emergencia
+        input#idn-contacto(type="text" name="contacto_emergencia" maxlength="30" class="w-full border rounded px-2 py-1 text-black")
+    button(type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded") Identificar paciente

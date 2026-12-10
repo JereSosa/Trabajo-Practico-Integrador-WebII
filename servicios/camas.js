@@ -31,16 +31,17 @@ async function ocupacionHabitacion(client, habitacionId, camaId) {
 
 // Verifica que un paciente (o un sexo, si todavía no existe) pueda ocupar la cama.
 // Con exigirLibre la cama debe estar libre e higienizada; sin él se admite la cama que el paciente ya ocupa.
+// exceptoCama: cama que el paciente deja (traslado) y no cuenta como "ya internado".
 // Devuelve { error } con el código o mensaje del rechazo, o { cama, sexo, habitacionId, ... } si corresponde.
-async function verificarCamaAsignable(client, camaId, pacienteId, { exigirLibre = true, sexo = null } = {}) {
+async function verificarCamaAsignable(client, camaId, pacienteId, { exigirLibre = true, sexo = null, exceptoCama = null } = {}) {
   const cama = await bloquearCama(client, camaId);
   if (!cama) return { error: 'cama_inexistente' };
 
   if (pacienteId) {
     if (cama.paciente_id && cama.paciente_id !== pacienteId) return { error: 'cama_ocupada' };
     const otra = await client.query(
-      'SELECT 1 FROM camas WHERE paciente_id = $1 AND id <> $2',
-      [pacienteId, camaId]
+      'SELECT 1 FROM camas WHERE paciente_id = $1 AND id <> $2 AND id IS DISTINCT FROM $3',
+      [pacienteId, camaId, exceptoCama]
     );
     if (otra.rowCount) return { error: 'paciente_ya_internado' };
   } else if (cama.paciente_id) {

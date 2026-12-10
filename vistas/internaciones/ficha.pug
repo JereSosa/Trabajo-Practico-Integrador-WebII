@@ -88,6 +88,11 @@ block contenido
           +dato('Derivado por', (f.medico_derivante ? 'Dr. ' + f.medico_derivante : '–') + (f.medico_derivante_especialidad ? ' (' + f.medico_derivante_especialidad + ')' : ''))
           +dato('Motivo de la derivación', f.motivo_derivacion)
 
+  if activa && f.es_nn
+    include _identificar
+  if enEmergencia
+    include _trasladar
+
   section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
     h2.text-xl.font-bold.mb-1.text-blue-300 Antecedentes del paciente
     p.text-xs.text-gray-400.mb-4

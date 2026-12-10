@@ -1,0 +1,14 @@
+//- Sección "Trasladar a sala" de una internación activa en emergencias (usa f y camasSala)
+section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
+  h2.text-xl.font-bold.mb-1.text-blue-300 Trasladar a sala
+  p.text-xs.text-gray-400.mb-4 El paciente ya está registrado: solo se cambia su ubicación. La cama de emergencias queda en higienización y la emergencia se cierra.
+  if camasSala.length
+    form(method="POST" action=`/internaciones/${f.id}/trasladar`)
+      label.text-sm.font-semibold.block.mb-1(for="traslado-cama") Cama de destino (libre e higienizada) *
+      select#traslado-cama.mb-4(name="cama_id" required class="w-full border rounded px-2 py-1 text-black")
+        option(value="") Selecciona…
+        each c in camasSala
+          option(value=c.id)= `${c.ala} – ${c.habitacion} – Cama ${c.id}` + (c.sexo_habitacion ? ` (habitación de ${c.sexo_habitacion === 'M' ? 'hombres' : 'mujeres'})` : '')
+      button(type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded") Trasladar a sala
+  else
+    p.text-yellow-300 No hay camas de sala libres e higienizadas para este paciente.

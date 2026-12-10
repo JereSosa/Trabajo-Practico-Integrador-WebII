@@ -104,6 +104,13 @@ Para agregar un cambio, crear el siguiente archivo numerado (por ejemplo `003_de
 
 Solo una internación activa admite registros nuevos: al dar el alta la ficha pasa a solo lectura y el detalle del historial (`/historial/:id`) muestra las mismas secciones. Tablas en las migraciones 006 y 007.
 
+## Admisión, cancelación, pacientes NN y traslado
+
+- **Admisión (`/admisiones`):** se busca al paciente por DNI. Si existe se actualizan sus datos personales y de seguro ("Paciente existente"); si no, se crea su cuenta ("Paciente nuevo"). El mismo formulario registra la internación: motivo, origen (admisión directa, turno o derivación pendientes, que quedan vinculados) y una cama libre e higienizada; en habitaciones de 2 camas no se asigna si la otra está ocupada por un paciente de sexo diferente. Todo ocurre en una transacción (`POST /admisiones`) y rechaza al paciente que ya tiene una internación activa. Las reglas de cama están en `servicios/camas.js` y las comparte la edición de camas de `/habitaciones`.
+- **Cancelación (`POST /internaciones/:id/cancelar`):** para errores de carga o si el paciente se arrepiente. Pide el motivo, guarda quién canceló y cuándo (migración 008), cierra la emergencia asociada y libera la cama: "libre e higienizada" si se marca "La cama no llegó a usarse", si no "higienizando". Funciona también sin cama. Si la internación ya tiene evaluaciones, estudios o medicación se bloquea y corresponde dar el alta. El motivo se ve en la ficha y en `/mi-historial`.
+- **Identificar un paciente NN (`POST /internaciones/:id/identificar`):** desde la ficha. Con un DNI nuevo se completan los datos de la misma fila. Si el DNI ya pertenece a un paciente, la internación, la emergencia, la cama y los antecedentes pasan a ese paciente (que conserva sus datos y completa los vacíos) y se elimina el registro NN; se rechaza si ese paciente ya tiene una internación activa o el sexo no es compatible con la habitación.
+- **Traslado desde emergencias (`POST /internaciones/:id/trasladar`):** es el caso del paciente derivado por la guardia, que ya tiene la atención registrada: solo cambia su ubicación a una cama de sala libre e higienizada; la cama de emergencias pasa a "higienizando" y la emergencia se cierra.
+
 ## Portal del paciente y agenda de turnos
 
 Al iniciar sesión, el paciente entra a `/mis-turnos`. Rutas (solo rol paciente):

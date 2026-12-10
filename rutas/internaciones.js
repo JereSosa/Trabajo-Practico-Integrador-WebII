@@ -4,6 +4,9 @@ const { soloDoctor } = require('../middlewares/auth');
 const { formatearFecha } = require('../servicios/formato');
 const internaciones = require('../servicios/internaciones');
 const tratamientos = require('../servicios/tratamientos');
+const admision = require('../servicios/admision');
+const emergencias = require('../servicios/emergencias');
+const servicioCamas = require('../servicios/camas');
 
 const router = express.Router();
 
@@ -42,8 +45,14 @@ router.get('/internaciones/:id', soloDoctor, async (req, res, next) => {
     const estudios = await tratamientos.listarEstudios(pool, id);
     const medicaciones = await tratamientos.listarMedicaciones(pool, id);
 
+    // Una internación activa en emergencias se puede trasladar a una cama libre de sala
+    const enEmergencia = ficha.estado === 'activa' && servicioCamas.esAlaEmergencia(ficha.ala);
+    const camasSala = enEmergencia ? await servicioCamas.camasAsignables(pool, ficha.sexo) : [];
+
     res.render('internaciones/ficha', {
       ficha,
+      enEmergencia,
+      camasSala,
       evaluacionesEnfermeria,
       evaluacionesMedicas,
       estudios,
@@ -169,6 +178,43 @@ router.post('/internaciones/:id/cancelar', soloDoctor, async (req, res, next) =>
     if (resultado.error) return volver(res, id, 'error', resultado.error);
     volver(res, id, 'success', 'cancelada');
   } catch (err) {
+    next(err);
+  }
+});
+
+// Identificación de un paciente NN: completa sus datos o lo fusiona con el paciente que ya existe con ese DNI
+router.post('/internaciones/:id/identificar', soloDoctor, async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return next();
+
+  const datos = admision.validarPaciente(req.body);
+  if (datos.error) return volver(res, id, 'error', datos.error);
+
+  try {
+    const resultado = await pool.enTransaccion(client => emergencias.identificarPaciente(client, id, datos));
+    if (resultado.error) return volver(res, id, 'error', resultado.error);
+    volver(res, id, 'success', resultado.fusionado ? 'identificado_fusionado' : 'identificado');
+  } catch (err) {
+    // Otro alta con el mismo DNI en simultáneo
+    if (err.code === '23505') return volver(res, id, 'error', 'Ese DNI ya está registrado: vuelva a intentar la identificación.');
+    next(err);
+  }
+});
+
+// Traslado de emergencias a una cama de sala (el paciente ya está registrado: solo cambia la ubicación)
+router.post('/internaciones/:id/trasladar', soloDoctor, async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return next();
+
+  const camaId = Number(req.body.cama_id);
+  if (!Number.isInteger(camaId) || camaId <= 0) return volver(res, id, 'error', 'Seleccione la cama de destino.');
+
+  try {
+    const resultado = await pool.enTransaccion(client => emergencias.trasladarASala(client, id, camaId));
+    if (resultado.error) return volver(res, id, 'error', resultado.error);
+    volver(res, id, 'success', 'trasladado');
+  } catch (err) {
+    if (err.code === '23505') return volver(res, id, 'error', 'La cama fue tomada por otro paciente: elija otra.');
     next(err);
   }
 });

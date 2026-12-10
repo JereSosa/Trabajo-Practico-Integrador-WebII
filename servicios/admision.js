@@ -13,8 +13,8 @@ const LIMITES = { nombre: 100, direccion: 200, telefono: 30, contacto_emergencia
 
 const texto = (v) => (typeof v === 'string' ? v.trim() : '');
 
-// Valida el formulario de admisión. Devuelve { error } o los datos ya normalizados
-function validarAdmision(body, ahora = new Date()) {
+// Valida los datos personales del paciente (también los usa la identificación de pacientes NN)
+function validarPaciente(body, ahora = new Date()) {
   const datos = {};
 
   for (const [campo, max] of Object.entries(LIMITES)) {
@@ -43,6 +43,13 @@ function validarAdmision(body, ahora = new Date()) {
   const sangre = texto(body.tipo_sangre);
   if (sangre && !TIPOS_SANGRE.includes(sangre)) return { error: 'El tipo de sangre no es válido.' };
   datos.tipo_sangre = sangre || null;
+  return datos;
+}
+
+// Valida el formulario de admisión. Devuelve { error } o los datos ya normalizados
+function validarAdmision(body, ahora = new Date()) {
+  const datos = validarPaciente(body, ahora);
+  if (datos.error) return datos;
 
   datos.motivo = texto(body.motivo);
   if (!datos.motivo) return { error: 'El motivo de internación es obligatorio.' };
@@ -153,5 +160,5 @@ async function admitir(client, datos, medicoId) {
 }
 
 module.exports = {
-  TIPOS_SANGRE, ORIGENES_ADMISION, validarAdmision, buscarPacientePorDni, origenesPendientes, admitir
+  TIPOS_SANGRE, ORIGENES_ADMISION, validarPaciente, validarAdmision, buscarPacientePorDni, origenesPendientes, admitir
 };

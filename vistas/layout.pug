@@ -73,6 +73,15 @@ html(lang="es")
       else if success == 'admitido'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Paciente admitido: la internación quedó registrada y la cama ocupada.
+      else if success == 'identificado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Paciente identificado: los datos reemplazan al registro NN.
+      else if success == 'identificado_fusionado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Paciente identificado: la internación pasó a su historia existente.
+      else if success == 'trasladado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Paciente trasladado a sala. La cama de emergencias quedó en higienización.
       else if success == 'cancelada'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Internación cancelada. La cama quedó liberada.

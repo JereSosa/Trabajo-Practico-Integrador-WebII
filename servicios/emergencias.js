@@ -1,5 +1,7 @@
 // Lógica de emergencias. Recibe un client dentro de una transacción abierta por el llamador.
 
+const { bloquearCama, verificarCamaAsignable, ocupacionHabitacion, ocuparCama, liberarCama } = require('./camas');
+
 // Registra una emergencia: paciente NN + internación + emergencia + cama ocupada.
 // Devuelve null si no hay cama de emergencia disponible.
 async function asignarEmergencia(client, { motivo, sexo, medicoId }) {
@@ -51,4 +53,115 @@ async function asignarEmergencia(client, { motivo, sexo, medicoId }) {
   return { camaId, pacienteId, nombre, internacionId, emergenciaId: emergencia.rows[0].id };
 }
 
-module.exports = { asignarEmergencia };
+// Identifica a un paciente NN de una internación activa con los datos reales (ver validarPaciente).
+// DNI nuevo: se completa la fila NN. DNI de un paciente existente: se fusiona (internación, emergencias,
+// cama y antecedentes pasan al existente, que conserva sus datos y completa los vacíos) y se borra la fila NN.
+// Todas las validaciones ocurren antes de escribir. Devuelve { error } o { pacienteId, fusionado }
+async function identificarPaciente(client, internacionId, datos) {
+  const internacion = await client.query(
+    'SELECT i.id, i.estado, i.paciente_id, p.es_nn FROM internaciones i JOIN pacientes p ON p.id = i.paciente_id WHERE i.id = $1 FOR UPDATE OF i',
+    [internacionId]
+  );
+  if (!internacion.rowCount) return { error: 'La internación no existe.' };
+  const { estado, paciente_id: nnId, es_nn: esNn } = internacion.rows[0];
+  if (estado !== 'activa') return { error: 'La internación está cerrada: solo se puede consultar.' };
+  if (!esNn) return { error: 'El paciente de esta internación ya está identificado.' };
+
+  const existente = await client.query(
+    'SELECT id, sexo FROM pacientes WHERE dni = $1 FOR UPDATE',
+    [datos.dni]
+  );
+  const destinoId = existente.rows[0] ? existente.rows[0].id : nnId;
+  const sexo = (existente.rows[0] && existente.rows[0].sexo) || datos.sexo;
+
+  if (destinoId !== nnId) {
+    const activa = await client.query("SELECT 1 FROM internaciones WHERE paciente_id = $1 AND estado = 'activa'", [destinoId]);
+    if (activa.rowCount) return { error: 'Ese DNI pertenece a un paciente con una internación activa: no se puede fusionar.' };
+    const cama = await client.query('SELECT 1 FROM camas WHERE paciente_id = $1', [destinoId]);
+    if (cama.rowCount) return { error: 'Ese DNI pertenece a un paciente que ocupa otra cama: no se puede fusionar.' };
+  }
+
+  // El sexo identificado no puede chocar con la habitación (en emergencias se permite mezclar)
+  const bed = await client.query('SELECT id FROM camas WHERE paciente_id = $1', [nnId]);
+  let camaId = null;
+  if (bed.rowCount) {
+    camaId = bed.rows[0].id;
+    const cama = await bloquearCama(client, camaId);
+    const otras = await ocupacionHabitacion(client, cama.habitacion_id, camaId);
+    if (!cama.esEmergencia && sexo && otras.sexos.size && !otras.sexos.has(sexo)) {
+      return { error: 'El sexo del paciente no es compatible con la habitación donde está internado.' };
+    }
+  }
+
+  if (destinoId === nnId) {
+    await client.query(`
+      UPDATE pacientes SET nombre = $1, dni = $2, sexo = $3, fecha_nacimiento = $4, telefono = $5, obra_social = $6,
+        contacto_emergencia = $7, direccion = COALESCE($8, direccion), tipo_sangre = COALESCE($9, tipo_sangre), es_nn = false
+      WHERE id = $10
+    `, [datos.nombre, datos.dni, datos.sexo, datos.fecha_nacimiento, datos.telefono, datos.obra_social,
+         datos.contacto_emergencia, datos.direccion, datos.tipo_sangre, nnId]);
+    if (camaId) await client.query('UPDATE camas SET sexo = $1 WHERE id = $2', [datos.sexo, camaId]);
+    return { pacienteId: nnId, fusionado: false };
+  }
+
+  // Fusión: la cama, la internación, las emergencias y los antecedentes pasan al paciente existente
+  if (camaId) await client.query('UPDATE camas SET paciente_id = $1, sexo = $2 WHERE id = $3', [destinoId, sexo, camaId]);
+  await client.query('UPDATE internaciones SET paciente_id = $1 WHERE id = $2', [destinoId, internacionId]);
+  await client.query('UPDATE emergencias SET paciente_id = $1 WHERE paciente_id = $2', [destinoId, nnId]);
+  await client.query(
+    'UPDATE antecedentes SET paciente_id = $1 WHERE paciente_id = $2 AND NOT EXISTS (SELECT 1 FROM antecedentes WHERE paciente_id = $1)',
+    [destinoId, nnId]
+  );
+  await client.query(`
+    UPDATE pacientes SET fecha_nacimiento = COALESCE(fecha_nacimiento, $2), telefono = COALESCE(telefono, $3),
+      obra_social = COALESCE(obra_social, $4), contacto_emergencia = COALESCE(contacto_emergencia, $5),
+      direccion = COALESCE(direccion, $6), tipo_sangre = COALESCE(tipo_sangre, $7)
+    WHERE id = $1
+  `, [destinoId, datos.fecha_nacimiento, datos.telefono, datos.obra_social, datos.contacto_emergencia,
+       datos.direccion, datos.tipo_sangre]);
+  // Los turnos, derivaciones y antecedentes que queden en la fila NN se eliminan en cascada
+  await client.query('DELETE FROM pacientes WHERE id = $1', [nnId]);
+  return { pacienteId: destinoId, fusionado: true };
+}
+
+// Traslada al paciente de una cama de emergencias a una cama libre de sala: ocupa la nueva, deja la anterior
+// en higienización, actualiza la internación y cierra la emergencia. Devuelve { error } o { camaId }
+async function trasladarASala(client, internacionId, camaDestinoId) {
+  const internacion = await client.query(
+    'SELECT id, estado, paciente_id FROM internaciones WHERE id = $1 FOR UPDATE',
+    [internacionId]
+  );
+  if (!internacion.rowCount) return { error: 'La internación no existe.' };
+  if (internacion.rows[0].estado !== 'activa') return { error: 'La internación está cerrada: no se puede trasladar.' };
+  const pacienteId = internacion.rows[0].paciente_id;
+
+  const actual = await client.query('SELECT id FROM camas WHERE paciente_id = $1', [pacienteId]);
+  if (!actual.rowCount) return { error: 'El paciente no ocupa ninguna cama.' };
+  const origenId = actual.rows[0].id;
+  if (origenId === camaDestinoId) return { error: 'El paciente ya está en esa cama.' };
+
+  // Ambas camas se bloquean en orden de id para no cruzarse con otro traslado
+  const camas = {};
+  for (const id of [origenId, camaDestinoId].sort((a, b) => a - b)) camas[id] = await bloquearCama(client, id);
+  const origen = camas[origenId];
+  if (!camas[camaDestinoId]) return { error: 'La cama elegida no existe.' };
+  if (!origen.esEmergencia) return { error: 'Solo se traslada a sala a pacientes que están en una cama de emergencias.' };
+  if (camas[camaDestinoId].esEmergencia) return { error: 'Elija una cama de sala fuera de emergencias.' };
+
+  const verificacion = await verificarCamaAsignable(client, camaDestinoId, pacienteId, { exceptoCama: origenId });
+  if (verificacion.error) return { error: verificacion.error === 'sexo_mixto'
+    ? 'No se puede trasladar: la habitación ya aloja a un paciente de sexo diferente.'
+    : verificacion.error === 'cama_ocupada' ? 'La cama elegida está ocupada.' : verificacion.error };
+
+  await liberarCama(client, origenId, origen.habitacion_id, 'higienizando');
+  await ocuparCama(client, camaDestinoId, pacienteId, verificacion.sexo);
+  await client.query('UPDATE internaciones SET cama_id = $1, habitacion_id = $2 WHERE id = $3',
+    [camaDestinoId, verificacion.habitacionId, internacionId]);
+  await client.query(
+    "UPDATE emergencias SET estado = 'cerrada', cerrada_en = now() WHERE internacion_id = $1 AND estado = 'activa'",
+    [internacionId]
+  );
+  return { camaId: camaDestinoId };
+}
+
+module.exports = { asignarEmergencia, identificarPaciente, trasladarASala };
