@@ -92,6 +92,17 @@ block contenido
       form(method="POST" id="delete-form" class="mt-2")
         button(type="submit" class="bg-red-500 hover:bg-red-600 text-white w-full px-4 py-2 rounded mt-2") 🗑️ Eliminar
 
+  // Modal nueva habitación
+  div#habitacion-modal.hidden.fixed.inset-0.bg-black.bg-opacity-50.flex.items-center.justify-center.z-50
+    div(style="width: 90%;" class="bg-white text-gray-900 rounded-xl shadow-xl max-w-md p-6 relative" role="dialog" aria-modal="true" aria-labelledby="habitacion-titulo")
+      h2#habitacion-titulo.text-xl.font-bold.mb-4 Nueva Habitación
+      form#habitacion-form
+        label.text-sm.font-semibold(for="habitacion-nombre") Nombre de la habitación
+        input#habitacion-nombre(type="text" name="nombre" required maxlength="50" class="w-full border rounded px-2 py-1 mb-4 text-black")
+        div.flex.justify-between
+          button(type="submit" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded") Crear
+          button#habitacion-cancelar(type="button" class="text-gray-600 hover:underline") Cancelar
+
   // JS Variables
   script.
     window.camas = !{jsonSeguro(camas)};
@@ -100,6 +111,16 @@ block contenido
   // Scripts principales
   script.
     document.addEventListener('DOMContentLoaded', function () {
+      // Muestra un aviso en el contenedor del layout (mismo estilo que ?success= / ?error=)
+      function mostrarAviso(texto, esError) {
+        const aviso = document.getElementById('aviso-mensaje');
+        const msg = document.createElement('div');
+        msg.className = (esError ? 'bg-red-600' : 'bg-green-600') + ' text-white font-bold py-2 px-6 rounded shadow-lg';
+        msg.textContent = texto;
+        aviso.replaceChildren(msg);
+        setTimeout(() => msg.remove(), 3000);
+      }
+
       document.querySelectorAll('.add-cama-btn').forEach(btn => {
         btn.addEventListener('click', async (e) => {
           const habitacion_id = e.target.getAttribute('data-hab');
@@ -108,25 +129,37 @@ block contenido
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ habitacion_id })
           });
-          if(response.ok){ alert("Cama agregada correctamente"); location.reload(); }
-          else if (response.status === 409){ alert("Máximo permitido de camas en esta habitación"); }
-          else { alert("Error al agregar cama"); }
+          if (response.ok) { location.href = '/habitaciones?success=cama_agregada'; }
+          else if (response.status === 409) { mostrarAviso("Máximo permitido de camas en esta habitación", true); }
+          else { mostrarAviso("Error al agregar cama", true); }
         });
       });
 
+      const modalHab = document.getElementById('habitacion-modal');
+      const inputHab = document.getElementById('habitacion-nombre');
+      let alaNueva = null;
+      const cerrarModalHab = () => modalHab.classList.add('hidden');
+
       document.querySelectorAll('.add-habitacion-btn').forEach(btn => {
-        btn.addEventListener('click', async (e) => {
-          const ala_id = e.target.getAttribute('data-ala');
-          const nombre = prompt("Ingresa el nombre de la habitación:");
-          if (!nombre) return;
-          const response = await fetch('/habitaciones', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ala_id, nombre })
-          });
-          if(response.ok){ alert("Habitación creada correctamente"); location.reload(); }
-          else { alert("Error al crear habitación"); }
+        btn.addEventListener('click', (e) => {
+          alaNueva = e.currentTarget.getAttribute('data-ala');
+          inputHab.value = '';
+          modalHab.classList.remove('hidden');
+          inputHab.focus();
         });
+      });
+      document.getElementById('habitacion-cancelar').addEventListener('click', cerrarModalHab);
+      document.getElementById('habitacion-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const nombre = inputHab.value.trim();
+        if (!nombre) return;
+        const response = await fetch('/habitaciones', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ala_id: alaNueva, nombre })
+        });
+        if (response.ok) { location.href = '/habitaciones?success=habitacion_creada'; }
+        else { cerrarModalHab(); mostrarAviso('Error al crear habitación', true); }
       });
 
       let camaActiva = null;
@@ -138,7 +171,7 @@ block contenido
         });
       });
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeModal();
+        if (e.key === 'Escape') { closeModal(); cerrarModalHab(); }
       });
 
       window.openModal = function (id) {

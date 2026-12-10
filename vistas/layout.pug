@@ -48,6 +48,12 @@ html(lang="es")
       else if success == 'paciente'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg animate-bounce")
           | ¡Registro de paciente exitoso!
+      else if success == 'cama_agregada'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Cama agregada correctamente.
+      else if success == 'habitacion_creada'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Habitación creada correctamente.
       else if error == 'usuario_existente'
         div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Usuario o email ya registrado.
