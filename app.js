@@ -50,59 +50,6 @@ app.use(require('./rutas/derivaciones'));
 app.use(require('./rutas/pacientes'));
 app.use(require('./rutas/habitaciones'));
 
-// Mostrar lista de alas
-app.get("/alas", soloDoctor, async (req, res) => {
-  try {
-    const { rows: alas } = await pool.query("SELECT id, nombre FROM alas ORDER BY id");
-    res.render("habitaciones/alas", {
-      alas,
-      success: req.query.success,
-      error: req.query.error,
-      showSidebar: true
-    });
-  } catch (err) {
-    console.error("ERROR en GET /alas:", err);
-    res.redirect("/alas?error=Ocurrió un error al cargar las alas");
-  }
-});
-
-// Crear nueva ala
-app.post("/alas", soloDoctor, async (req, res) => {
-  const { nombre } = req.body;
-  try {
-    await pool.query("INSERT INTO alas (nombre) VALUES ($1)", [nombre]);
-    res.redirect("/alas?success=ala_creada");
-  } catch (err) {
-    console.error("ERROR en POST /alas:", err);
-    res.redirect("/alas?error=No se pudo crear el ala");
-  }
-});
-
-//editar ala
-app.post("/alas/:id/edit", soloDoctor, async (req, res) => {
-  const { id } = req.params;
-  const { nombre } = req.body;
-
-  try {
-    await pool.query("UPDATE alas SET nombre = $1 WHERE id = $2", [nombre, id]);
-    res.redirect("/alas?success=ala_modificada");
-  } catch (err) {
-    console.error("ERROR en POST /alas/:id/edit:", err);
-    res.redirect("/alas?error=No se pudo modificar el ala");
-  }
-});
-// Eliminar ala
-app.post("/alas/:id/delete", soloDoctor, async (req, res) => {
-  const { id } = req.params;
-  try {
-    await pool.query("DELETE FROM alas WHERE id = $1", [id]);
-    res.redirect("/alas?success=ala_eliminada");
-  } catch (err) {
-    console.error("ERROR en POST /alas/:id/delete:", err);
-    res.redirect("/alas?error=No se pudo eliminar el ala");
-  }
-});
-
 //Emergencias
 app.get('/emergencia', (req, res) => {
   res.render('admisiones/emergencia', { error: req.query.error });
