@@ -14,6 +14,12 @@ app.use(express.static(path.join(__dirname, "publico")));
 app.set("view engine", "pug");
 app.set("views", path.join(__dirname, "vistas"));
 
+// Serializa datos para incrustarlos de forma segura dentro de un <script>
+app.locals.jsonSeguro = (v) => JSON.stringify(v)
+  .replace(/</g, '\\u003c')
+  .replace(/\u2028/g, '\\u2028')
+  .replace(/\u2029/g, '\\u2029');
+
 // Configuración de sesión
 app.use(session({
   secret: 'clave_super_segura',
@@ -37,12 +43,6 @@ function requiereRol(rol) {
 }
 const soloDoctor = requiereRol('doctor');
 const soloPaciente = requiereRol('paciente');
-
-// Middleware UTF-8
-app.use((req, res, next) => {
-  res.set("Content-Type", "text/html; charset=utf-8");
-  next();
-});
 
 // Ruta raíz
 app.get("/", (req, res) => res.redirect("/inicio"));
@@ -273,7 +273,7 @@ app.get("/pacientes/:id/editar", soloDoctor, async (req, res) => {
 // Actualizar paciente y derivación
 app.post("/pacientes/:id", soloDoctor, async (req, res) => {
   const { id } = req.params;
-  const { nombre, telefono, medico_id } = req.body;
+  const { nombre, telefono, medico_id, motivo_derivacion } = req.body;
 
   try {
     await pool.query(
@@ -289,13 +289,13 @@ app.post("/pacientes/:id", soloDoctor, async (req, res) => {
     if (medico_id) {
       if (derivacionExistente.rowCount) {
         await pool.query(
-          "UPDATE derivaciones SET medico_id = $1 WHERE paciente_id = $2",
-          [medico_id, id]
+          "UPDATE derivaciones SET medico_id = $1, motivo_derivacion = COALESCE(NULLIF($2, ''), motivo_derivacion) WHERE paciente_id = $3",
+          [medico_id, (motivo_derivacion || '').trim(), id]
         );
       } else {
         await pool.query(
-          "INSERT INTO derivaciones (paciente_id, medico_id, creado_en) VALUES ($1, $2, NOW())",
-          [id, medico_id]
+          "INSERT INTO derivaciones (paciente_id, medico_id, motivo_derivacion, creado_en) VALUES ($1, $2, $3, NOW())",
+          [id, medico_id, (motivo_derivacion || '').trim() || 'Sin especificar']
         );
       }
     }
