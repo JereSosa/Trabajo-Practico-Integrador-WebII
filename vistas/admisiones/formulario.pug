@@ -1,55 +1,111 @@
 extends ../layout
 
+mixin campo(id, etiqueta, atributos)
+  div
+    label.block.mb-1(for=id)= etiqueta
+    input(id=id name=id class="w-full border p-2 rounded" value=valores[id] || '')&attributes(atributos)
+
 block contenido
-  .max-w-xl.mx-auto.mt-20.bg-white.p-8.rounded-xl.shadow-xl.text-gray-900
+  .max-w-2xl.mx-auto.mt-20.bg-white.p-8.rounded-xl.shadow-xl.text-gray-900
     h2.text-3xl.font-bold.mb-6.text-blue-800 Admisión de Paciente
 
-    form(action="/admisiones" method="post" class="space-y-4")
-      label.block.mb-1 Nombre:
-      input(type="text" name="nombre" required class="w-full border p-2 rounded")
+    if errorForm
+      p.bg-red-100.text-red-800.font-semibold.rounded.p-3.mb-4(role="alert")
+        = errorForm
+        if internacionActiva
+          |
+          a.underline(href=`/internaciones/${internacionActiva}`) Ver la ficha de internación
 
-      label.block.mb-1 Dirección:
-      input(type="text" name="direccion" required class="w-full border p-2 rounded")
+    //- Paso 1: buscar por DNI
+    form(action="/admisiones" method="get" class="flex flex-wrap items-end gap-3 mb-6" role="search")
+      div.flex-1
+        label.block.mb-1(for="buscar-dni") DNI del paciente:
+        input#buscar-dni(type="text" name="dni" value=dni inputmode="numeric" pattern="\\d{7,8}" maxlength="8" required class="w-full border p-2 rounded")
+      button(type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded") Buscar
 
-      label.block.mb-1 Teléfono:
-      input(type="text" name="telefono" required class="w-full border p-2 rounded")
+    if dni
+      if paciente
+        p.mb-4
+          span.bg-green-600.text-white.text-xs.font-bold.px-2.py-1.rounded Paciente existente
+          |  Se actualizarán sus datos y se registrará la internación.
+      else
+        p.mb-4
+          span.bg-indigo-600.text-white.text-xs.font-bold.px-2.py-1.rounded Paciente nuevo
+          |  Es su primera atención: se creará la cuenta del paciente.
 
-      label.block.mb-1 Contacto de Emergencia:
-      input(type="text" name="contacto_emergencia" required class="w-full border p-2 rounded")
+      form#form-admision(action="/admisiones" method="post" class="space-y-4")
+        input(type="hidden" name="dni" value=dni)
 
-      label.block.mb-1 Fecha de Nacimiento:
-      input(type="date" name="fecha_nacimiento" required class="w-full border p-2 rounded")
+        fieldset.space-y-4
+          legend.text-lg.font-bold.text-blue-800.mb-2 Datos del paciente
+          +campo('nombre', 'Nombre completo:', { type: 'text', required: true, maxlength: 100 })
+          +campo('direccion', 'Dirección:', { type: 'text', maxlength: 200 })
+          .grid.gap-4(class="grid-cols-1 md:grid-cols-2")
+            +campo('telefono', 'Teléfono:', { type: 'text', maxlength: 30 })
+            +campo('contacto_emergencia', 'Contacto de emergencia:', { type: 'text', maxlength: 30 })
+            +campo('fecha_nacimiento', 'Fecha de nacimiento:', { type: 'date', required: true, max: hoy, min: '1900-01-01' })
+            +campo('obra_social', 'Obra social / seguro médico:', { type: 'text', maxlength: 100 })
+            div
+              label.block.mb-1(for="sexo") Sexo:
+              select#sexo(name="sexo" required class="w-full border p-2 rounded")
+                option(value="" selected=!valores.sexo) Selecciona…
+                option(value="M" selected=valores.sexo === 'M') Masculino
+                option(value="F" selected=valores.sexo === 'F') Femenino
+            div
+              label.block.mb-1(for="tipo_sangre") Tipo de sangre:
+              select#tipo_sangre(name="tipo_sangre" class="w-full border p-2 rounded")
+                option(value="" selected=!valores.tipo_sangre) Sin especificar
+                each t in tiposSangre
+                  option(value=t selected=valores.tipo_sangre === t)= t
 
-      label.block.mb-1 Obra Social:
-      input(type="text" name="obra_social" class="w-full border p-2 rounded")
+        fieldset.space-y-4
+          legend.text-lg.font-bold.text-blue-800.mb-2 Internación
+          div
+            label.block.mb-1(for="origen") Origen:
+            select#origen(name="origen" class="w-full border p-2 rounded")
+              each nombre, clave in nombresOrigen
+                - const disponible = clave === 'admision' || (clave === 'turno' && origenes.turnos.length) || (clave === 'derivacion' && origenes.derivacion)
+                option(value=clave selected=(valores.origen || 'admision') === clave disabled=!disponible)= nombre + (disponible ? '' : ' (sin pendientes)')
+          if origenes.turnos.length
+            div
+              label.block.mb-1(for="turno_id") Turno pendiente (si el origen es Turno):
+              select#turno_id(name="turno_id" class="w-full border p-2 rounded")
+                each t in origenes.turnos
+                  option(value=t.id selected=String(valores.turno_id) === String(t.id))= `${new Date(t.fecha_turno).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })} – ${t.especialidad || 'Sin especialidad'}`
+          if origenes.derivacion
+            p.text-sm.text-gray-600 Derivación pendiente de #{origenes.derivacion.medico ? 'Dr. ' + origenes.derivacion.medico : 'un médico'}: #{origenes.derivacion.motivo_derivacion}
+          div
+            label.block.mb-1(for="motivo") Motivo de internación:
+            textarea#motivo(name="motivo" rows="3" required maxlength="2000" class="w-full border p-2 rounded")= valores.motivo || ''
+          div
+            label.block.mb-1(for="cama_id") Cama (libre e higienizada):
+            select#cama_id(name="cama_id" required class="w-full border p-2 rounded")
+              option(value="") Selecciona…
+              each c in camas
+                option(value=c.id data-sexo=c.sexo_habitacion || '' selected=String(valores.cama_id) === String(c.id))= `${c.ala} – ${c.habitacion} – Cama ${c.id}` + (c.sexo_habitacion ? ` (habitación de ${c.sexo_habitacion === 'M' ? 'hombres' : 'mujeres'})` : '')
+            if !camas.length
+              p.text-sm.text-red-700.mt-1 No hay camas libres e higienizadas disponibles.
 
-      label.block.mb-1 Sexo:
-      select(name="sexo" required class="w-full border p-2 rounded")
-        option(value="" disabled selected) Selecciona…
-        option(value="M") Masculino
-        option(value="F") Femenino
+        button(type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 rounded") Registrar Admisión
 
-      label.block.mb-1 DNI:
-      input(type="text" name="dni" class="w-full border p-2 rounded")
+    a(href="/inicio" class="block text-center mt-4 bg-gray-700 hover:bg-gray-800 text-white font-semibold py-2 rounded shadow transition")
+      i.fas.fa-arrow-left.mr-2(aria-hidden="true")
+      | Volver al inicio
 
-      label.block.mb-1 Tipo de Sangre:
-      select(name="tipo_sangre" required class="w-full border p-2 rounded")
-        option(value="" disabled selected) Selecciona…
-        option(value="O+") O+
-        option(value="O-") O-
-        option(value="A+") A+
-        option(value="A-") A-
-        option(value="B+") B+
-        option(value="B-") B-
-        option(value="AB+") AB+
-        option(value="AB-") AB-
-
-      label.block.mb-1 Motivo de Internación:
-        textarea(name="motivo" rows="3" required class="w-full border p-2 rounded")
-
-      button(type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 rounded")
-        | Registrar Admisión
-
-      a(href="/inicio" class="block text-center mt-4 bg-gray-700 hover:bg-gray-800 text-white font-semibold py-2 rounded shadow transition")
-        i.fas.fa-arrow-left.mr-2
-        | Volver al inicio  
+    //- Oculta las camas de habitaciones del otro sexo según el sexo elegido (el servidor vuelve a validar)
+    script.
+      document.addEventListener('DOMContentLoaded', function () {
+        const sexo = document.getElementById('sexo');
+        const cama = document.getElementById('cama_id');
+        if (!sexo || !cama) return;
+        const filtrar = function () {
+          Array.from(cama.options).forEach(function (op) {
+            const incompatible = op.dataset.sexo && sexo.value && op.dataset.sexo !== sexo.value;
+            op.hidden = incompatible;
+            op.disabled = incompatible;
+            if (incompatible && op.selected) cama.value = '';
+          });
+        };
+        sexo.addEventListener('change', filtrar);
+        filtrar();
+      });
