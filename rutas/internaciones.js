@@ -36,9 +36,11 @@ router.get('/internaciones/:id', soloDoctor, async (req, res, next) => {
   try {
     const ficha = await internaciones.obtenerFicha(pool, id);
     if (!ficha) return next();
+    const evaluacionesEnfermeria = await internaciones.listarEvaluacionesEnfermeria(pool, id);
 
     res.render('internaciones/ficha', {
       ficha,
+      evaluacionesEnfermeria,
       edad: calcularEdad(ficha.fecha_nacimiento),
       origenes: ORIGENES,
       estados: ESTADOS,
@@ -65,6 +67,24 @@ router.post('/internaciones/:id/antecedentes', soloDoctor, async (req, res, next
       internaciones.guardarAntecedentes(client, id, req.session.usuario.id, datos));
     if (resultado.error) return volver(res, id, 'error', resultado.error);
     volver(res, id, 'success', 'antecedentes');
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Nueva evaluación de enfermería (signos vitales, aspecto general, síntomas y plan de cuidados)
+router.post('/internaciones/:id/enfermeria', soloDoctor, async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return next();
+
+  const datos = internaciones.validarEvaluacionEnfermeria(req.body);
+  if (datos.error) return volver(res, id, 'error', datos.error);
+
+  try {
+    const resultado = await pool.enTransaccion(client =>
+      internaciones.registrarEvaluacionEnfermeria(client, id, req.session.usuario.id, datos));
+    if (resultado.error) return volver(res, id, 'error', resultado.error);
+    volver(res, id, 'success', 'enfermeria');
   } catch (err) {
     next(err);
   }

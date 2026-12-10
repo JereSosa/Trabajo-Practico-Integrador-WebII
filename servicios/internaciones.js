@@ -90,6 +90,86 @@ async function guardarAntecedentes(client, internacionId, medicoId, datos) {
   return { ok: true };
 }
 
+// Signos vitales: [campo, etiqueta, mínimo, máximo]. Los mismos rangos que los CHECK de la tabla.
+const SIGNOS_ENTEROS = [
+  ['presion_sistolica', 'Presión sistólica', 50, 260],
+  ['presion_diastolica', 'Presión diastólica', 30, 160],
+  ['frecuencia_cardiaca', 'Frecuencia cardíaca', 20, 250],
+  ['frecuencia_respiratoria', 'Frecuencia respiratoria', 5, 60]
+];
+
+// Valida una evaluación de enfermería: 4 signos vitales obligatorios, saturación opcional
+// y textos libres opcionales. Devuelve { error } o los datos ya convertidos.
+function validarEvaluacionEnfermeria(body) {
+  const datos = {};
+
+  for (const [campo, etiqueta, min, max] of SIGNOS_ENTEROS) {
+    const valor = texto(body[campo]);
+    if (!valor) return { error: `${etiqueta} es obligatoria.` };
+    if (!/^\d{1,3}$/.test(valor)) return { error: `${etiqueta} debe ser un número entero.` };
+    const numero = Number(valor);
+    if (numero < min || numero > max) return { error: `${etiqueta} debe estar entre ${min} y ${max}.` };
+    datos[campo] = numero;
+  }
+  if (datos.presion_sistolica <= datos.presion_diastolica) {
+    return { error: 'La presión sistólica debe ser mayor que la diastólica.' };
+  }
+
+  const temperatura = texto(body.temperatura).replace(',', '.');
+  if (!temperatura) return { error: 'La temperatura es obligatoria.' };
+  if (!/^\d{2}(\.\d)?$/.test(temperatura)) return { error: 'La temperatura debe ser un número con a lo sumo un decimal.' };
+  if (Number(temperatura) < 30 || Number(temperatura) > 45) return { error: 'La temperatura debe estar entre 30 y 45 °C.' };
+  datos.temperatura = Number(temperatura);
+
+  const saturacion = texto(body.saturacion_oxigeno);
+  if (saturacion) {
+    if (!/^\d{1,3}$/.test(saturacion) || Number(saturacion) < 50 || Number(saturacion) > 100) {
+      return { error: 'La saturación de oxígeno debe ser un entero entre 50 y 100.' };
+    }
+    datos.saturacion_oxigeno = Number(saturacion);
+  } else {
+    datos.saturacion_oxigeno = null;
+  }
+
+  for (const campo of ['aspecto_general', 'sintomas', 'plan_cuidados']) {
+    const valor = texto(body[campo]);
+    if (valor.length > MAX_TEXTO) return { error: `El campo ${campo.replace(/_/g, ' ')} es demasiado largo (máximo ${MAX_TEXTO} caracteres).` };
+    datos[campo] = valor || null;
+  }
+  return datos;
+}
+
+// Agrega una evaluación de enfermería a una internación activa
+async function registrarEvaluacionEnfermeria(client, internacionId, enfermeroId, datos) {
+  const { error } = await internacionActiva(client, internacionId);
+  if (error) return { error };
+
+  await client.query(`
+    INSERT INTO evaluaciones_enfermeria
+      (internacion_id, registrado_por, presion_sistolica, presion_diastolica, frecuencia_cardiaca,
+       frecuencia_respiratoria, temperatura, saturacion_oxigeno, aspecto_general, sintomas, plan_cuidados)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+  `, [
+    internacionId, enfermeroId, datos.presion_sistolica, datos.presion_diastolica, datos.frecuencia_cardiaca,
+    datos.frecuencia_respiratoria, datos.temperatura, datos.saturacion_oxigeno, datos.aspecto_general,
+    datos.sintomas, datos.plan_cuidados
+  ]);
+  return { ok: true };
+}
+
+// Evaluaciones de enfermería de la internación, la más reciente primero
+async function listarEvaluacionesEnfermeria(client, internacionId) {
+  const { rows } = await client.query(`
+    SELECT e.*, m.nombre AS registrado_por_nombre
+    FROM evaluaciones_enfermeria e
+    JOIN medicos m ON m.id = e.registrado_por
+    WHERE e.internacion_id = $1
+    ORDER BY e.fecha DESC, e.id DESC
+  `, [internacionId]);
+  return rows;
+}
+
 module.exports = {
-  MAX_TEXTO, texto, obtenerFicha, internacionActiva, validarAntecedentes, guardarAntecedentes
+  MAX_TEXTO, texto, obtenerFicha, internacionActiva, validarAntecedentes, guardarAntecedentes,
+  validarEvaluacionEnfermeria, registrarEvaluacionEnfermeria, listarEvaluacionesEnfermeria
 };
