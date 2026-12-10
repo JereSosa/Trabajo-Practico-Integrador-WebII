@@ -273,6 +273,8 @@ block contenido
         document.getElementById('modal-id').value = id;
         document.getElementById('modal-estado').value = cama.estado;
         document.getElementById('modal-sexo').value = cama.sexo || '';
+        // Evita que quede elegido el paciente de una cama abierta antes
+        document.getElementById('modal-paciente').value = '';
         document.getElementById('modal-form').action = `/camas/${id}/edit`;
         const formBorrar = document.getElementById('delete-form');
         if (formBorrar) formBorrar.action = `/camas/${id}/delete`;
@@ -294,7 +296,8 @@ block contenido
           document.getElementById('paciente-select').classList.add('hidden');
         } else {
           document.getElementById('paciente-info').classList.add('hidden');
-          document.getElementById('paciente-select').classList.remove('hidden');
+          // Solo se puede asignar un paciente a una cama libre e higienizada
+          document.getElementById('paciente-select').classList.toggle('hidden', cama.estado !== 'libre_higienizada');
         }
 
         // Enfermería solo puede liberar una cama que se estaba higienizando: nunca asigna pacientes
@@ -317,6 +320,12 @@ block contenido
       document.getElementById('modal-paciente').addEventListener('change', function () {
         const pacienteId = this.value;
         const paciente = window.pacientes_disponibles.find(p => String(p.id) === pacienteId);
+        // Elegir un paciente ocupa la cama; quitarlo la vuelve a dejar libre
+        document.getElementById('modal-estado').value = paciente ? 'ocupada' : 'libre_higienizada';
+        if (!paciente) {
+          document.getElementById('modal-sexo').value = '';
+          document.getElementById('paciente-info').classList.add('hidden');
+        }
         if (paciente) {
           document.getElementById('modal-sexo').value = paciente.sexo || '';
           document.getElementById('paciente-info').classList.remove('hidden');
@@ -327,7 +336,6 @@ block contenido
           document.getElementById('paciente-sexo').textContent = paciente.sexo || '-';
           document.getElementById('paciente-motivo').textContent = paciente.motivo_derivacion || 'Emergencia';
           document.getElementById('paciente-nn').classList.add('hidden');
-          document.getElementById('paciente-select').classList.add('hidden');
         }
       });
 

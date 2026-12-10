@@ -109,7 +109,7 @@ router.get("/habitaciones", personal, async (req, res) => {
     pacientes_disponibles,
     showSidebar: true,
     success: req.query.success,
-    nn: typeof req.query.nn === 'string' && /^NN-d+$/.test(req.query.nn) ? req.query.nn : null,
+    nn: typeof req.query.nn === 'string' && /^NN-\d+$/.test(req.query.nn) ? req.query.nn : null,
     error: req.query.error
   });
 });
@@ -194,6 +194,11 @@ router.post('/camas/:id/edit', personal, async (req, res) => {
       const { habitacion_id, paciente_id: ocupanteActual } = cama;
       const liberar = estado === 'libre_higienizada' || estado === 'higienizando';
 
+      // Elegir un paciente y dejar la cama sin ocupar es contradictorio: se avisa en vez de ignorarlo
+      if (liberar && pacienteNuevo) {
+        return 'Eligió un paciente: para asignarle la cama, el estado debe ser "Ocupada".';
+      }
+
       // Una internación activa no se cierra liberando la cama: se da de alta (o se cancela)
       if (liberar && ocupanteActual) {
         const activa = await client.query(
@@ -212,8 +217,10 @@ router.post('/camas/:id/edit', personal, async (req, res) => {
 
       if (!liberar) {
         pacienteFinal = pacienteNuevo || ocupanteActual;
-        // Reglas comunes de asignación (ocupante, paciente ya internado, sexo de la habitación)
-        const verificacion = await servicioCamas.verificarCamaAsignable(client, id, pacienteFinal, { exigirLibre: false });
+        // Reglas comunes de asignación (ocupante, paciente ya internado, sexo de la habitación).
+        // Un paciente nuevo solo puede ir a una cama libre e higienizada
+        const exigirLibre = pacienteFinal !== ocupanteActual;
+        const verificacion = await servicioCamas.verificarCamaAsignable(client, id, pacienteFinal, { exigirLibre });
         if (verificacion.error) return verificacion.error;
         // Con paciente asignado se usa su sexo real, no el que manda el cliente
         sexoFinal = verificacion.sexo || sexoFinal;
@@ -229,11 +236,13 @@ router.post('/camas/:id/edit', personal, async (req, res) => {
 
       // Historial de estadías en internaciones
       if (pacienteFinal && pacienteFinal !== ocupanteActual) {
-        // Cancela estadías abiertas que hayan quedado de una internación anterior
-        await client.query(
-          "UPDATE internaciones SET fecha_egreso = NOW(), estado = 'cancelada', motivo_cancelacion = 'Cerrada automaticamente' WHERE paciente_id = $1 AND estado = 'activa'",
-          [pacienteFinal]
+        // Si ya estaba internado pero sin cama, se le asigna a esa internación y no se abre otra
+        const abierta = await client.query(
+          "UPDATE internaciones SET habitacion_id = $2, cama_id = $3 WHERE paciente_id = $1 AND estado = 'activa'",
+          [pacienteFinal, habitacion_id, id]
         );
+        if (abierta.rowCount) return null;
+
         const derivacion = await client.query(
           'SELECT id, motivo_derivacion FROM derivaciones WHERE paciente_id = $1 ORDER BY creado_en DESC, id DESC LIMIT 1',
           [pacienteFinal]
@@ -255,10 +264,11 @@ router.post('/camas/:id/edit', personal, async (req, res) => {
       return null;
     });
 
-    res.redirect(error ? '/habitaciones?error=' + encodeURIComponent(error) : '/habitaciones');
+    if (error) return res.redirect('/habitaciones?error=' + encodeURIComponent(error));
+    res.redirect('/habitaciones?success=' + (pacienteNuevo ? 'cama_asignada' : 'cama_actualizada'));
   } catch (err) {
     console.error("Error al editar cama:", err);
-    res.redirect('/habitaciones?error=fallo_edit');
+    res.redirect('/habitaciones?error=' + encodeURIComponent('No se pudo guardar la cama. Intente nuevamente.'));
   }
 });
 
