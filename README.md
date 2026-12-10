@@ -42,7 +42,7 @@ Crear la base de datos con postgre
 Como lo hice yo: 1) haber instalado postgreSQL
 2) crear una terminal de bash en vscode
 3) usar el siguiente comando para la creacion de base de datos y funcionamiento de la aplicacion:
-A) psql -U postgres -d his_db -f respaldo/hospital.sql
+A) psql -U postgres -d his_db -f hospital.sql
 B) te deberia preguntrar tu contraseña de postgres y cargarte la base de datos
 
 una vez terminado en una nueva terminal bash ejecutar el comando:
@@ -65,7 +65,7 @@ rutas/                  Un router por módulo:
   api.js                  endpoints /api y /test-db
 servicios/              Lógica con SQL reutilizable (emergencias, altas, turnos y portal del paciente), usada por las rutas dentro de una transacción
 vistas/                 Plantillas Pug (layout.pug es la base compartida)
-respaldo/hospital.sql   Script de la base de datos
+hospital.sql           Respaldo de la base: esquema completo y datos de prueba
 ```
 
 Las sesiones se guardan en la tabla `sesiones` de PostgreSQL (se crea sola al iniciar la aplicación), de modo que funcionan también en Vercel, donde no hay memoria compartida entre instancias.

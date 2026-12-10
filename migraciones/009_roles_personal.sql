@@ -8,11 +8,11 @@ UPDATE medicos SET especialidad = 'Clinica medica' WHERE rol = 'medico' AND espe
 
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'medicos_rol_check') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'medicos_rol_check' AND conrelid = 'medicos'::regclass) THEN
     ALTER TABLE medicos ADD CONSTRAINT medicos_rol_check
       CHECK (rol IN ('medico', 'enfermero', 'admision'));
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'medicos_especialidad_medico_check') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'medicos_especialidad_medico_check' AND conrelid = 'medicos'::regclass) THEN
     ALTER TABLE medicos ADD CONSTRAINT medicos_especialidad_medico_check
       CHECK (rol <> 'medico' OR especialidad IS NOT NULL);
   END IF;
