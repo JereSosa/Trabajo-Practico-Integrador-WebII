@@ -1,6 +1,6 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
-const { soloDoctor } = require('../middlewares/auth');
+const { soloMedico } = require('../middlewares/auth');
 const internaciones = require('../servicios/internaciones');
 const tratamientos = require('../servicios/tratamientos');
 
@@ -42,7 +42,7 @@ function formatearDuracion(segundos) {
 const ayudas = { tiposAlta: TIPOS_ALTA, origenes: ORIGENES, formatearFecha, formatearDuracion };
 
 // Listado de altas, con filtro opcional por nombre o DNI
-router.get('/historial', soloDoctor, async (req, res, next) => {
+router.get('/historial', soloMedico, async (req, res, next) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
   try {
     const { rows: altas } = await pool.query(`
@@ -59,7 +59,7 @@ router.get('/historial', soloDoctor, async (req, res, next) => {
 });
 
 // Detalle de un alta: quién, cuándo y dónde
-router.get('/historial/:id', soloDoctor, async (req, res, next) => {
+router.get('/historial/:id', soloMedico, async (req, res, next) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return next();
 

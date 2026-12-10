@@ -1,6 +1,6 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
-const { soloPaciente, soloDoctor } = require('../middlewares/auth');
+const { medicoOAdmision, soloMedico, soloPaciente } = require('../middlewares/auth');
 const turnos = require('../servicios/turnos');
 const { formatearFecha } = require('../servicios/formato');
 
@@ -99,7 +99,7 @@ router.post("/mis-turnos/:id/cancelar", soloPaciente, async (req, res, next) => 
 });
 
 // Agenda de turnos para los médicos (?estado=pendiente|atendido|cancelado|todos)
-router.get("/turnos", soloDoctor, async (req, res, next) => {
+router.get("/turnos", medicoOAdmision, async (req, res, next) => {
   try {
     const { filtro, turnos: lista } = await turnos.listarAgenda(pool, req.query.estado);
     res.render("admisiones/agenda", {
@@ -122,7 +122,7 @@ function volverAgenda(req, res, mensaje) {
 }
 
 // El médico de la sesión marca el turno como atendido
-router.post("/turnos/:id/atender", soloDoctor, async (req, res, next) => {
+router.post("/turnos/:id/atender", soloMedico, async (req, res, next) => {
   const turnoId = Number(req.params.id);
   if (!Number.isInteger(turnoId)) return volverAgenda(req, res, 'error=Turno inexistente');
 
@@ -135,7 +135,7 @@ router.post("/turnos/:id/atender", soloDoctor, async (req, res, next) => {
   }
 });
 
-router.post("/turnos/:id/cancelar", soloDoctor, async (req, res, next) => {
+router.post("/turnos/:id/cancelar", medicoOAdmision, async (req, res, next) => {
   const turnoId = Number(req.params.id);
   if (!Number.isInteger(turnoId)) return volverAgenda(req, res, 'error=Turno inexistente');
 

@@ -1,6 +1,6 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
-const { soloDoctor } = require('../middlewares/auth');
+const { personal, medicoOEnfermero, soloMedico, medicoOAdmision } = require('../middlewares/auth');
 const { formatearFecha } = require('../servicios/formato');
 const internaciones = require('../servicios/internaciones');
 const tratamientos = require('../servicios/tratamientos');
@@ -33,7 +33,7 @@ const volver = (res, id, tipo, mensaje) =>
   res.redirect(`/internaciones/${id}?${tipo}=${encodeURIComponent(mensaje)}`);
 
 // Ficha de la internación: datos del paciente y del ingreso, antecedentes y registros clínicos
-router.get('/internaciones/:id', soloDoctor, async (req, res, next) => {
+router.get('/internaciones/:id', personal, async (req, res, next) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return next();
 
@@ -74,7 +74,7 @@ router.get('/internaciones/:id', soloDoctor, async (req, res, next) => {
 });
 
 // Antecedentes del paciente (alta o actualización)
-router.post('/internaciones/:id/antecedentes', soloDoctor, async (req, res, next) => {
+router.post('/internaciones/:id/antecedentes', medicoOEnfermero, async (req, res, next) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return next();
 
@@ -92,7 +92,7 @@ router.post('/internaciones/:id/antecedentes', soloDoctor, async (req, res, next
 });
 
 // Nueva evaluación de enfermería (signos vitales, aspecto general, síntomas y plan de cuidados)
-router.post('/internaciones/:id/enfermeria', soloDoctor, async (req, res, next) => {
+router.post('/internaciones/:id/enfermeria', medicoOEnfermero, async (req, res, next) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return next();
 
@@ -110,7 +110,7 @@ router.post('/internaciones/:id/enfermeria', soloDoctor, async (req, res, next) 
 });
 
 // Nueva evaluación médica (diagnóstico, plan de tratamiento y observaciones)
-router.post('/internaciones/:id/evaluacion-medica', soloDoctor, async (req, res, next) => {
+router.post('/internaciones/:id/evaluacion-medica', soloMedico, async (req, res, next) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return next();
 
@@ -128,7 +128,7 @@ router.post('/internaciones/:id/evaluacion-medica', soloDoctor, async (req, res,
 });
 
 // Pedido de un estudio diagnóstico
-router.post('/internaciones/:id/estudios', soloDoctor, async (req, res, next) => {
+router.post('/internaciones/:id/estudios', soloMedico, async (req, res, next) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return next();
 
@@ -146,7 +146,7 @@ router.post('/internaciones/:id/estudios', soloDoctor, async (req, res, next) =>
 });
 
 // Indicación de medicación
-router.post('/internaciones/:id/medicaciones', soloDoctor, async (req, res, next) => {
+router.post('/internaciones/:id/medicaciones', soloMedico, async (req, res, next) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return next();
 
@@ -164,7 +164,7 @@ router.post('/internaciones/:id/medicaciones', soloDoctor, async (req, res, next
 });
 
 // Cancelación de la internación (error de admisión o paciente arrepentido)
-router.post('/internaciones/:id/cancelar', soloDoctor, async (req, res, next) => {
+router.post('/internaciones/:id/cancelar', medicoOAdmision, async (req, res, next) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return next();
 
@@ -183,7 +183,7 @@ router.post('/internaciones/:id/cancelar', soloDoctor, async (req, res, next) =>
 });
 
 // Identificación de un paciente NN: completa sus datos o lo fusiona con el paciente que ya existe con ese DNI
-router.post('/internaciones/:id/identificar', soloDoctor, async (req, res, next) => {
+router.post('/internaciones/:id/identificar', medicoOAdmision, async (req, res, next) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return next();
 
@@ -202,7 +202,7 @@ router.post('/internaciones/:id/identificar', soloDoctor, async (req, res, next)
 });
 
 // Traslado de emergencias a una cama de sala (el paciente ya está registrado: solo cambia la ubicación)
-router.post('/internaciones/:id/trasladar', soloDoctor, async (req, res, next) => {
+router.post('/internaciones/:id/trasladar', medicoOAdmision, async (req, res, next) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return next();
 
@@ -235,11 +235,11 @@ function accionSobre(exito, ejecutar) {
   };
 }
 
-router.post('/estudios/:id/resultado', soloDoctor,
+router.post('/estudios/:id/resultado', soloMedico,
   accionSobre('resultado_cargado', (client, id, body) => tratamientos.cargarResultado(client, id, body.resultado)));
-router.post('/estudios/:id/cancelar', soloDoctor,
+router.post('/estudios/:id/cancelar', soloMedico,
   accionSobre('estudio_cancelado', (client, id) => tratamientos.cancelarEstudio(client, id)));
-router.post('/medicaciones/:id/suspender', soloDoctor,
+router.post('/medicaciones/:id/suspender', soloMedico,
   accionSobre('medicacion_suspendida', (client, id) => tratamientos.suspenderMedicacion(client, id)));
 
 module.exports = router;

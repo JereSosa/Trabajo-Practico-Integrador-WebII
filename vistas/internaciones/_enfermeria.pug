@@ -2,7 +2,7 @@
 section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
   h2.text-xl.font-bold.mb-4.text-blue-300 Evaluaciones de enfermería
 
-  if activa
+  if activa && puede.enfermeria
     form.mb-6.border.border-gray-600.rounded.p-4(method="POST" action=`/internaciones/${f.id}/enfermeria`)
       h3.font-semibold.mb-3 Nueva evaluación de enfermería
       p.text-xs.text-gray-400.mb-3 Los cinco signos vitales marcados con * son obligatorios; la saturación es opcional.

@@ -1,18 +1,18 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
-const { soloDoctor } = require('../middlewares/auth');
+const { soloMedico } = require('../middlewares/auth');
 
 const router = express.Router();
 
 //Derivación médica 
-router.get("/derivacion", soloDoctor, async (req, res, next) => {
+router.get("/derivacion", soloMedico, async (req, res, next) => {
   try {
     await pool.query("SET client_encoding = 'UTF8';");
     const { rows: pacientes } = await pool.query(
       "SELECT id, nombre FROM pacientes ORDER BY nombre"
     );
     const { rows: medicos } = await pool.query(
-      "SELECT id, nombre FROM medicos ORDER BY nombre"
+      "SELECT id, nombre FROM medicos WHERE rol = 'medico' ORDER BY nombre"
     );
     res.render("admisiones/derivacion", { pacientes, medicos });
   } catch (err) {
@@ -20,7 +20,7 @@ router.get("/derivacion", soloDoctor, async (req, res, next) => {
   }
 });
 
-router.post('/derivacion-nuevo', soloDoctor, async (req, res, next) => {
+router.post('/derivacion-nuevo', soloMedico, async (req, res, next) => {
   const { paciente_id, medico_id, motivo_derivacion, especialidad_derivacion } = req.body;
 
   try {

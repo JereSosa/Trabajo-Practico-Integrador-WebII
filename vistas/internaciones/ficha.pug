@@ -12,11 +12,14 @@ block contenido
   - const f = ficha
   - const activa = f.estado === 'activa'
   - const ant = f.antecedentes
+  //- Qué puede hacer cada rol en la ficha (el servidor lo vuelve a validar en cada ruta)
+  - const rol = usuario.rol
+  - const puede = { antecedentes: rol === 'medico' || rol === 'enfermero', enfermeria: rol === 'medico' || rol === 'enfermero', medica: rol === 'medico', estudios: rol === 'medico', medicacion: rol === 'medico', gestionar: rol === 'medico' || rol === 'admision' }
   .flex.flex-wrap.gap-3.mb-6
     a(href="/habitaciones" class="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded inline-block") ← Volver a habitaciones
     if f.historial_id
       a(href=`/historial/${f.historial_id}` class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded inline-block") Ver alta en el historial
-    if activa
+    if activa && puede.gestionar
       button#cancelar-abrir(type="button" aria-haspopup="dialog" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded") Cancelar internación
 
   if !activa
@@ -28,7 +31,7 @@ block contenido
         if f.cancelada_por_nombre
           |  (cancelada por Dr. #{f.cancelada_por_nombre})
 
-  if activa
+  if activa && puede.gestionar
     //- Modal de cancelación
     div#cancelar-modal.hidden.fixed.inset-0.bg-black.bg-opacity-50.flex.items-center.justify-center.z-50
       div(style="width: 90%;" class="bg-white text-gray-900 rounded-xl shadow-xl max-w-md p-6 relative" role="dialog" aria-modal="true" aria-labelledby="cancelar-titulo")
@@ -88,9 +91,9 @@ block contenido
           +dato('Derivado por', (f.medico_derivante ? 'Dr. ' + f.medico_derivante : '–') + (f.medico_derivante_especialidad ? ' (' + f.medico_derivante_especialidad + ')' : ''))
           +dato('Motivo de la derivación', f.motivo_derivacion)
 
-  if activa && f.es_nn
+  if activa && puede.gestionar && f.es_nn
     include _identificar
-  if enEmergencia
+  if enEmergencia && puede.gestionar
     include _trasladar
 
   section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
@@ -101,7 +104,7 @@ block contenido
       else
         | Todavía no se registraron antecedentes de este paciente.
     - const campos = [['enfermedades_previas', 'Enfermedades previas'], ['cirugias', 'Cirugías'], ['alergias', 'Alergias'], ['medicacion_habitual', 'Medicación habitual'], ['antecedentes_familiares', 'Antecedentes familiares']]
-    if activa
+    if activa && puede.antecedentes
       form(method="POST" action=`/internaciones/${f.id}/antecedentes`)
         .grid.gap-4(class="grid-cols-1 md:grid-cols-2")
           each c in campos

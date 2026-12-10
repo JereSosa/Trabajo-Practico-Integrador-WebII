@@ -2,7 +2,7 @@
 section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
   h2.text-xl.font-bold.mb-4.text-blue-300 Estudios
 
-  if activa
+  if activa && puede.estudios
     form.mb-6.border.border-gray-600.rounded.p-4(method="POST" action=`/internaciones/${f.id}/estudios`)
       h3.font-semibold.mb-3 Solicitar estudio
       .grid.gap-4.mb-4(class="grid-cols-1 md:grid-cols-3")
@@ -24,7 +24,7 @@ section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
           dl.grid.gap-3(class="grid-cols-1 md:grid-cols-2")
             +dato('Descripción', e.descripcion)
             +dato('Resultado' + (e.realizado_en ? ' (' + formatearFecha(e.realizado_en) + ')' : ''), e.resultado)
-          if activa && e.estado === 'solicitado'
+          if activa && puede.estudios && e.estado === 'solicitado'
             .flex.flex-wrap.gap-3.mt-3
               form.flex.gap-2.flex-1(method="POST" action=`/estudios/${e.id}/resultado`)
                 input(type="text" name="resultado" required maxlength="2000" placeholder="Resultado del estudio" aria-label="Resultado del estudio" class="flex-1 border rounded px-2 py-1 text-black")

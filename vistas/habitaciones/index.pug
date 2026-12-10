@@ -18,7 +18,7 @@ block contenido
               .habitacion.flex.flex-col.gap-2.bg-gradient-to-r.from-gray-100.to-gray-300.rounded-xl.p-4.shadow
                 .flex.items-center.mb-1
                   h3.text-lg.font-bold.text-gray-800.flex-1 #{habitacion.nombre}
-                  if cantCamas < 2 || ala.nombre.toLowerCase().includes('emergencia')
+                  if usuario.rol === 'admision' && (cantCamas < 2 || ala.nombre.toLowerCase().includes('emergencia'))
                     button.add-cama-btn(type="button" data-hab=habitacion.id class="bg-blue-300 text-blue-900 text-sm font-bold px-2 py-1 rounded shadow hover:bg-blue-400") + Agregar Cama
 
                 .flex.flex-wrap.gap-2
@@ -38,7 +38,8 @@ block contenido
                         span.text-xs.break-words.max-w-full.text-center #{cama.estado}
           else
             .text-center.text-gray-600 No hay habitaciones creadas todavía.
-            button.add-habitacion-btn.bg-indigo-400.text-white.rounded.px-2.py-1.shadow.mt-2(type="button" data-ala=ala.id) + Crear Habitación
+            if usuario.rol === 'admision'
+              button.add-habitacion-btn.bg-indigo-400.text-white.rounded.px-2.py-1.shadow.mt-2(type="button" data-ala=ala.id) + Crear Habitación
 
   // Modal
   div#modal.hidden.fixed.inset-0.bg-black.bg-opacity-50.flex.items-center.justify-center.z-50
@@ -48,8 +49,8 @@ block contenido
         input(type="hidden" name="id" id="modal-id")
         input(type="hidden" name="sexo" id="modal-sexo")
 
-        label.text-sm.font-semibold(for="modal-estado") Estado
-        select#modal-estado(name="estado" class="w-full border rounded px-2 py-1 mb-4 text-black")
+        label.edicion-cama.text-sm.font-semibold(for="modal-estado") Estado
+        select#modal-estado.edicion-cama(name="estado" class="w-full border rounded px-2 py-1 mb-4 text-black")
           option(value="libre_higienizada") Libre Higienizada
           option(value="ocupada") Ocupada
           option(value="higienizando") Higienizando
@@ -87,14 +88,15 @@ block contenido
               option(value=p.id)= p.nombre
 
         div.flex.justify-between.mt-4
-          button(type="submit" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded") Guardar
+          button.edicion-cama(type="submit" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded") Guardar
           button(type="button" onclick="closeModal()" class="text-gray-600 hover:underline") Cancelar
 
       a#ficha-link.hidden(href="#" class="block text-center bg-blue-600 hover:bg-blue-700 text-white w-full px-4 py-2 rounded mt-4") Ver ficha
       button#alta-btn.hidden(type="button" class="bg-green-600 hover:bg-green-700 text-white w-full px-4 py-2 rounded mt-4") Dar de alta
 
-      form(method="POST" id="delete-form" class="mt-2")
-        button(type="submit" class="bg-red-500 hover:bg-red-600 text-white w-full px-4 py-2 rounded mt-2") 🗑️ Eliminar
+      if usuario.rol === 'admision'
+        form(method="POST" id="delete-form" class="mt-2")
+          button(type="submit" class="bg-red-500 hover:bg-red-600 text-white w-full px-4 py-2 rounded mt-2") 🗑️ Eliminar
 
   // Modal alta del paciente
   div#alta-modal.hidden.fixed.inset-0.bg-black.bg-opacity-50.flex.items-center.justify-center.z-50
@@ -136,6 +138,7 @@ block contenido
   script.
     window.camas = !{jsonSeguro(camas)};
     window.pacientes_disponibles = !{jsonSeguro(pacientes_disponibles)};
+    window.rolUsuario = !{jsonSeguro(usuario.rol)};
 
   // Scripts principales
   script.
@@ -271,8 +274,9 @@ block contenido
         document.getElementById('modal-estado').value = cama.estado;
         document.getElementById('modal-sexo').value = cama.sexo || '';
         document.getElementById('modal-form').action = `/camas/${id}/edit`;
-        document.getElementById('delete-form').action = `/camas/${id}/delete`;
-        document.getElementById('alta-btn').classList.toggle('hidden', !(cama.estado === 'ocupada' && cama.paciente));
+        const formBorrar = document.getElementById('delete-form');
+        if (formBorrar) formBorrar.action = `/camas/${id}/delete`;
+        document.getElementById('alta-btn').classList.toggle('hidden', !(cama.estado === 'ocupada' && cama.paciente && window.rolUsuario === 'medico'));
         const fichaLink = document.getElementById('ficha-link');
         const internacionId = cama.paciente && cama.paciente.internacion_id;
         fichaLink.classList.toggle('hidden', !internacionId);
@@ -291,6 +295,15 @@ block contenido
         } else {
           document.getElementById('paciente-info').classList.add('hidden');
           document.getElementById('paciente-select').classList.remove('hidden');
+        }
+
+        // Enfermería solo puede liberar una cama que se estaba higienizando: nunca asigna pacientes
+        if (window.rolUsuario === 'enfermero') {
+          const selEstado = document.getElementById('modal-estado');
+          Array.from(selEstado.options).forEach(o => { o.hidden = o.disabled = o.value !== 'libre_higienizada'; });
+          selEstado.value = 'libre_higienizada';
+          document.getElementById('paciente-select').classList.add('hidden');
+          document.querySelectorAll('.edicion-cama').forEach(el => el.classList.toggle('hidden', cama.estado !== 'higienizando'));
         }
       }
 

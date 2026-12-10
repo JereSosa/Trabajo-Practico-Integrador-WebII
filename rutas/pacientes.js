@@ -1,6 +1,6 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
-const { soloDoctor } = require('../middlewares/auth');
+const { medicoOAdmision, soloAdmision } = require('../middlewares/auth');
 const admision = require('../servicios/admision');
 const servicioCamas = require('../servicios/camas');
 const { ahoraLocal } = require('../servicios/turnos');
@@ -9,7 +9,7 @@ const router = express.Router();
 
 // Mostrar pacientes y emergencias
 // Mostrar pacientes y emergencias
-router.get("/pacientes", soloDoctor, async (req, res, next) => {
+router.get("/pacientes", medicoOAdmision, async (req, res, next) => {
   try {
     const { rows: pacientes } = await pool.query(`
       SELECT p.id, p.nombre, p.telefono, p.es_nn, p.dni,
@@ -53,7 +53,7 @@ router.get("/pacientes", soloDoctor, async (req, res, next) => {
 });
 
 // Editar paciente
-router.get("/pacientes/:id/editar", soloDoctor, async (req, res, next) => {
+router.get("/pacientes/:id/editar", soloAdmision, async (req, res, next) => {
   try {
     const { id } = req.params;
 
@@ -70,7 +70,7 @@ router.get("/pacientes/:id/editar", soloDoctor, async (req, res, next) => {
       WHERE p.id = $1 LIMIT 1;
     `, [id]);
 
-    const medicosQuery = await pool.query("SELECT id, nombre FROM medicos ORDER BY nombre");
+    const medicosQuery = await pool.query("SELECT id, nombre FROM medicos WHERE rol = 'medico' ORDER BY nombre");
 
     res.render("pacientes/formulario", {
       paciente: pacienteQuery.rows[0],
@@ -82,7 +82,7 @@ router.get("/pacientes/:id/editar", soloDoctor, async (req, res, next) => {
 });
 
 // Actualizar paciente y derivación
-router.post("/pacientes/:id", soloDoctor, async (req, res, next) => {
+router.post("/pacientes/:id", soloAdmision, async (req, res, next) => {
   const { id } = req.params;
   const { nombre, telefono, medico_id, motivo_derivacion } = req.body;
 
@@ -118,7 +118,7 @@ router.post("/pacientes/:id", soloDoctor, async (req, res, next) => {
 });
 
 // Eliminar paciente
-router.post("/pacientes/:id/eliminar", soloDoctor, async (req, res, next) => {
+router.post("/pacientes/:id/eliminar", soloAdmision, async (req, res, next) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return res.redirect("/pacientes?error=Paciente inexistente");
 
@@ -187,7 +187,7 @@ async function mostrarAdmision(res, { dni, valores = null, error = null, interna
   });
 }
 
-router.get("/admisiones", soloDoctor, async (req, res, next) => {
+router.get("/admisiones", medicoOAdmision, async (req, res, next) => {
   try {
     const dni = typeof req.query.dni === 'string' ? req.query.dni.trim() : '';
     if (dni && !/^\d{7,8}$/.test(dni)) {
@@ -199,7 +199,7 @@ router.get("/admisiones", soloDoctor, async (req, res, next) => {
   }
 });
 
-router.post("/admisiones", soloDoctor, async (req, res, next) => {
+router.post("/admisiones", medicoOAdmision, async (req, res, next) => {
   try {
     const datos = admision.validarAdmision(req.body);
     const dni = typeof req.body.dni === 'string' ? req.body.dni.trim() : '';

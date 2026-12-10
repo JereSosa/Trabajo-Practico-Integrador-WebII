@@ -1,6 +1,6 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
-const { soloDoctor } = require('../middlewares/auth');
+const { personal, soloAdmision, soloMedico } = require('../middlewares/auth');
 const { darDeAlta } = require('../servicios/altas');
 const servicioCamas = require('../servicios/camas');
 
@@ -20,7 +20,7 @@ function calcularEdad(fecha) {
 }
 
 //Listar habitaciones, camas y pacientes disponibles
-router.get("/habitaciones", soloDoctor, async (req, res) => {
+router.get("/habitaciones", personal, async (req, res) => {
   const result = await pool.query(`
     SELECT a.id AS ala_id, a.nombre AS ala,
            h.id AS hab_id, h.nombre AS habitacion,
@@ -116,7 +116,7 @@ router.get("/habitaciones", soloDoctor, async (req, res) => {
 
 // Crear habitacion
 
-router.post('/habitaciones', soloDoctor, async (req, res, next) => {
+router.post('/habitaciones', soloAdmision, async (req, res, next) => {
   const { ala_id, nombre } = req.body;
   try {
     await pool.query(
@@ -130,7 +130,7 @@ router.post('/habitaciones', soloDoctor, async (req, res, next) => {
 });
 
 // Crear cama
-router.post("/camas", soloDoctor, async (req, res, next) => {
+router.post("/camas", soloAdmision, async (req, res, next) => {
   const { habitacion_id } = req.body;
 
   try {
@@ -172,12 +172,20 @@ router.post("/camas", soloDoctor, async (req, res, next) => {
 });
 
 //Editar cama
-router.post('/camas/:id/edit', soloDoctor, async (req, res) => {
+router.post('/camas/:id/edit', personal, async (req, res) => {
   const { id } = req.params;
   const { estado, sexo, paciente_id } = req.body;
   const pacienteNuevo = paciente_id ? Number(paciente_id) : null;
 
   try {
+    // Enfermería solo puede liberar una cama que estaba higienizándose, nunca asignar pacientes
+    if (req.session.usuario.rol === 'enfermero') {
+      const actual = await pool.query('SELECT estado FROM camas WHERE id = $1', [id]);
+      if (pacienteNuevo || estado !== 'libre_higienizada' || !actual.rowCount || actual.rows[0].estado !== 'higienizando') {
+        return res.status(403).send('Enfermería solo puede marcar como libre una cama en higienización');
+      }
+    }
+
     // Todo el cambio (cama + internación) ocurre en una transacción con la cama bloqueada
     const error = await pool.enTransaccion(async (client) => {
       const cama = await servicioCamas.bloquearCama(client, id);
@@ -255,7 +263,7 @@ router.post('/camas/:id/edit', soloDoctor, async (req, res) => {
 });
 
 // Dar de alta al paciente de una cama (cierra la internación y registra el historial clínico)
-router.post('/camas/:id/alta', soloDoctor, async (req, res, next) => {
+router.post('/camas/:id/alta', soloMedico, async (req, res, next) => {
   const camaId = Number(req.params.id);
   const volver = (mensaje) => res.redirect('/habitaciones?error=' + encodeURIComponent(mensaje));
   if (!Number.isInteger(camaId)) return volver('La cama no existe.');
@@ -280,7 +288,7 @@ router.post('/camas/:id/alta', soloDoctor, async (req, res, next) => {
 });
 
 // Eliminar cama
-router.post('/camas/:id/delete', soloDoctor, async (req, res) => {
+router.post('/camas/:id/delete', soloAdmision, async (req, res) => {
   const { id } = req.params;
   try {
     await pool.query(`DELETE FROM camas WHERE id = $1`, [id]);
@@ -292,7 +300,7 @@ router.post('/camas/:id/delete', soloDoctor, async (req, res) => {
 });
 
 // Mostrar lista de alas
-router.get("/alas", soloDoctor, async (req, res) => {
+router.get("/alas", soloAdmision, async (req, res) => {
   try {
     const { rows: alas } = await pool.query("SELECT id, nombre FROM alas ORDER BY id");
     res.render("habitaciones/alas", {
@@ -308,7 +316,7 @@ router.get("/alas", soloDoctor, async (req, res) => {
 });
 
 // Crear nueva ala
-router.post("/alas", soloDoctor, async (req, res) => {
+router.post("/alas", soloAdmision, async (req, res) => {
   const { nombre } = req.body;
   try {
     await pool.query("INSERT INTO alas (nombre) VALUES ($1)", [nombre]);
@@ -320,7 +328,7 @@ router.post("/alas", soloDoctor, async (req, res) => {
 });
 
 //editar ala
-router.post("/alas/:id/edit", soloDoctor, async (req, res) => {
+router.post("/alas/:id/edit", soloAdmision, async (req, res) => {
   const { id } = req.params;
   const { nombre } = req.body;
 
@@ -333,7 +341,7 @@ router.post("/alas/:id/edit", soloDoctor, async (req, res) => {
   }
 });
 // Eliminar ala
-router.post("/alas/:id/delete", soloDoctor, async (req, res) => {
+router.post("/alas/:id/delete", soloAdmision, async (req, res) => {
   const { id } = req.params;
   try {
     await pool.query("DELETE FROM alas WHERE id = $1", [id]);

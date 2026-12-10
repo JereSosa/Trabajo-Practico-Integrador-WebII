@@ -28,7 +28,11 @@ html(lang="es")
         span.font-semibold.text-white
           | Bienvenido, 
           if usuario.rol === 'medico'
-            | Dr. #{usuario.nombre}
+            | Dr. #{usuario.nombre} (Medicina)
+          else if usuario.rol === 'enfermero'
+            | #{usuario.nombre} (Enfermería)
+          else if usuario.rol === 'admision'
+            | #{usuario.nombre} (Admisión)
           else
             | #{usuario.nombre}
         a(href="/logout" class="text-sm text-red-300 hover:underline ml-2") Cerrar sesión
@@ -250,10 +254,11 @@ html(lang="es")
         h2.text-xl.font-bold.mb-8 Menú
 
         //– Link al CRUD de Alas ––
-        a(
-          href="/alas"
-          class="block mb-4 py-2 px-3 bg-indigo-500 hover:bg-indigo-700 rounded text-center text-white font-semibold shadow"
-        ) Administrar Alas
+        if usuario && usuario.rol === 'admision'
+          a(
+            href="/alas"
+            class="block mb-4 py-2 px-3 bg-indigo-500 hover:bg-indigo-700 rounded text-center text-white font-semibold shadow"
+          ) Administrar Alas
 
         //– Botones de filtro de camas ––
         button.sidebar-btn(

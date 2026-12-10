@@ -24,7 +24,7 @@ function requiereRol(...roles) {
 }
 
 const soloMedico = requiereRol('medico');
-const soloDoctor = soloMedico; // alias transitorio hasta ajustar cada ruta
+const soloAdmision = requiereRol('admision');
 const soloPaciente = requiereRol('paciente');
 const personal = requiereRol(...ROLES_PERSONAL);
 const medicoOAdmision = requiereRol('medico', 'admision');
@@ -36,7 +36,7 @@ module.exports = {
   normalizarSesion,
   requiereRol,
   soloMedico,
-  soloDoctor,
+  soloAdmision,
   soloPaciente,
   personal,
   medicoOAdmision,

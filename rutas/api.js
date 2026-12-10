@@ -1,11 +1,11 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
-const { soloDoctor } = require('../middlewares/auth');
+const { soloMedico } = require('../middlewares/auth');
 
 const router = express.Router();
 
 //API Pacientes con internación activa por ala
-router.get("/api/pacientes-con-turno", soloDoctor, async (req, res) => {
+router.get("/api/pacientes-con-turno", soloMedico, async (req, res) => {
   const { ala } = req.query;
 
   try {
@@ -28,7 +28,7 @@ router.get("/api/pacientes-con-turno", soloDoctor, async (req, res) => {
 });
 
 // Test de conexión a la base de datos
-router.get("/test-db", soloDoctor, async (req, res, next) => {
+router.get("/test-db", soloMedico, async (req, res, next) => {
   try {
     const { rows } = await pool.query("SELECT NOW()");
     res.send(`Conexión OK! Fecha actual: ${rows[0].now}`);

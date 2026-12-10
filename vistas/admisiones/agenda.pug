@@ -44,8 +44,9 @@ block contenido
             td.px-4.py-2
               if t.estado === 'pendiente'
                 .flex.gap-2
-                  form(method="post" action=`/turnos/${t.id}/atender?estado=${filtro}`)
-                    button(type="submit" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-1 px-3 rounded") Atender
+                  if usuario.rol === 'medico'
+                    form(method="post" action=`/turnos/${t.id}/atender?estado=${filtro}`)
+                      button(type="submit" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-1 px-3 rounded") Atender
                   form(method="post" action=`/turnos/${t.id}/cancelar?estado=${filtro}` onsubmit="return confirm('¿Cancelar este turno?')")
                     button(type="submit" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-1 px-3 rounded") Cancelar
               else

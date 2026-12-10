@@ -2,7 +2,7 @@
 section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
   h2.text-xl.font-bold.mb-4.text-blue-300 Medicación
 
-  if activa
+  if activa && puede.medicacion
     form.mb-6.border.border-gray-600.rounded.p-4(method="POST" action=`/internaciones/${f.id}/medicaciones`)
       h3.font-semibold.mb-3 Indicar medicación
       .grid.gap-4.mb-4(class="grid-cols-1 md:grid-cols-4")
@@ -33,7 +33,7 @@ section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
           th.px-4.py-2 Frecuencia
           th.px-4.py-2 Indicada
           th.px-4.py-2 Estado
-          if activa
+          if activa && puede.medicacion
             th.px-4.py-2
       tbody
         each m in medicaciones
@@ -44,7 +44,7 @@ section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
             td.px-4.py-2= m.frecuencia
             td.px-4.py-2 #{formatearFecha(m.desde)} · Dr. #{m.indicada_por_nombre}
             td.px-4.py-2= m.suspendida ? 'Suspendida ' + formatearFecha(m.hasta) : 'Vigente'
-            if activa
+            if activa && puede.medicacion
               td.px-4.py-2
                 if !m.suspendida
                   form(method="POST" action=`/medicaciones/${m.id}/suspender`)

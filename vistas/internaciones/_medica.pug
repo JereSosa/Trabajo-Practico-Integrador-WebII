@@ -2,7 +2,7 @@
 section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
   h2.text-xl.font-bold.mb-4.text-blue-300 Evaluación médica
 
-  if activa
+  if activa && puede.medica
     form.mb-6.border.border-gray-600.rounded.p-4(method="POST" action=`/internaciones/${f.id}/evaluacion-medica`)
       h3.font-semibold.mb-3 Nueva evaluación médica
       .grid.gap-4.mb-4(class="grid-cols-1 md:grid-cols-3")
