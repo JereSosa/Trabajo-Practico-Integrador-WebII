@@ -1,6 +1,7 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
 const { soloDoctor } = require('../middlewares/auth');
+const { darDeAlta } = require('../servicios/altas');
 
 const router = express.Router();
 
@@ -278,6 +279,30 @@ router.post('/camas/:id/edit', soloDoctor, async (req, res) => {
   }
 });
 
+// Dar de alta al paciente de una cama (cierra la internación y registra el historial clínico)
+router.post('/camas/:id/alta', soloDoctor, async (req, res, next) => {
+  const camaId = Number(req.params.id);
+  const volver = (mensaje) => res.redirect('/habitaciones?error=' + encodeURIComponent(mensaje));
+  if (!Number.isInteger(camaId)) return volver('La cama no existe.');
+
+  const { tipo_alta, diagnostico_final, indicaciones, receta, seguimiento } = req.body;
+  try {
+    const resultado = await pool.enTransaccion(client => darDeAlta(client, {
+      camaId,
+      medicoId: req.session.usuario.id,
+      tipoAlta: tipo_alta,
+      diagnostico: diagnostico_final,
+      indicaciones,
+      receta,
+      seguimiento
+    }));
+
+    if (resultado.error) return volver(resultado.error);
+    res.redirect('/habitaciones?success=alta');
+  } catch (err) {
+    next(err);
+  }
+});
 
 // Eliminar cama
 router.post('/camas/:id/delete', soloDoctor, async (req, res) => {

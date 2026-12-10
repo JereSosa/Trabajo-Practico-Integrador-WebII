@@ -90,8 +90,35 @@ block contenido
           button(type="submit" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded") Guardar
           button(type="button" onclick="closeModal()" class="text-gray-600 hover:underline") Cancelar
 
+      button#alta-btn.hidden(type="button" class="bg-green-600 hover:bg-green-700 text-white w-full px-4 py-2 rounded mt-4") Dar de alta
+
       form(method="POST" id="delete-form" class="mt-2")
         button(type="submit" class="bg-red-500 hover:bg-red-600 text-white w-full px-4 py-2 rounded mt-2") 🗑️ Eliminar
+
+  // Modal alta del paciente
+  div#alta-modal.hidden.fixed.inset-0.bg-black.bg-opacity-50.flex.items-center.justify-center.z-50
+    div(style="width: 90%; max-height: 90vh; overflow-y: auto;" class="bg-white text-gray-900 rounded-xl shadow-xl max-w-md p-6 relative" role="dialog" aria-modal="true" aria-labelledby="alta-titulo")
+      h2#alta-titulo.text-xl.font-bold.mb-1 Dar de alta
+      p.text-sm.text-gray-600.mb-4 Paciente: 
+        strong#alta-paciente
+      form(method="POST" id="alta-form")
+        label.text-sm.font-semibold(for="alta-tipo") Tipo de alta
+        select#alta-tipo(name="tipo_alta" required class="w-full border rounded px-2 py-1 mb-3 text-black")
+          option(value="medica") Alta médica
+          option(value="voluntaria") Alta voluntaria
+          option(value="derivacion_externa") Derivación a otro centro
+          option(value="fallecimiento") Fallecimiento
+        label.text-sm.font-semibold(for="alta-diagnostico") Diagnóstico final
+        textarea#alta-diagnostico(name="diagnostico_final" required rows="2" class="w-full border rounded px-2 py-1 mb-3 text-black")
+        label.text-sm.font-semibold(for="alta-indicaciones") Indicaciones
+        textarea#alta-indicaciones(name="indicaciones" rows="2" class="w-full border rounded px-2 py-1 mb-3 text-black")
+        label.text-sm.font-semibold(for="alta-receta") Receta
+        textarea#alta-receta(name="receta" rows="2" class="w-full border rounded px-2 py-1 mb-3 text-black")
+        label.text-sm.font-semibold(for="alta-seguimiento") Seguimiento
+        textarea#alta-seguimiento(name="seguimiento" rows="2" class="w-full border rounded px-2 py-1 mb-4 text-black")
+        div.flex.justify-between
+          button(type="submit" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded") Confirmar alta
+          button#alta-cancelar(type="button" class="text-gray-600 hover:underline") Cancelar
 
   // Modal nueva habitación
   div#habitacion-modal.hidden.fixed.inset-0.bg-black.bg-opacity-50.flex.items-center.justify-center.z-50
@@ -127,6 +154,7 @@ block contenido
         try { return (await response.json()).error || porDefecto; } catch (_) { return porDefecto; }
       }
 
+      let camaActiva = null;
       document.querySelectorAll('.add-cama-btn').forEach(btn => {
         btn.addEventListener('click', async (e) => {
           const habitacion_id = e.target.getAttribute('data-hab');
@@ -145,6 +173,24 @@ block contenido
       const inputHab = document.getElementById('habitacion-nombre');
       let alaNueva = null;
       const cerrarModalHab = () => modalHab.classList.add('hidden');
+
+      // Alta: abre el formulario para la cama seleccionada y cierra el detalle
+      const modalAlta = document.getElementById('alta-modal');
+      const cerrarModalAlta = () => {
+        if (modalAlta.classList.contains('hidden')) return;
+        modalAlta.classList.add('hidden');
+        if (camaActiva) camaActiva.focus();
+      };
+      document.getElementById('alta-btn').addEventListener('click', () => {
+        const cama = window.camas.find(c => String(c.id) === document.getElementById('modal-id').value);
+        if (!cama || !cama.paciente) return;
+        document.getElementById('alta-paciente').textContent = cama.paciente.nombre;
+        document.getElementById('alta-form').action = `/camas/${cama.id}/alta`;
+        window.closeModal();
+        modalAlta.classList.remove('hidden');
+        document.getElementById('alta-diagnostico').focus();
+      });
+      document.getElementById('alta-cancelar').addEventListener('click', cerrarModalAlta);
 
       document.querySelectorAll('.add-habitacion-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
@@ -168,7 +214,6 @@ block contenido
         else { cerrarModalHab(); mostrarAviso(await textoError(response, 'Error al crear habitación'), true); }
       });
 
-      let camaActiva = null;
       document.querySelectorAll('.cama-card').forEach(card => {
         const abrir = () => { camaActiva = card; openModal(card.getAttribute('data-id')); };
         card.addEventListener('click', abrir);
@@ -211,7 +256,7 @@ block contenido
       filtrarCamas('all');
 
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') { closeModal(); cerrarModalHab(); }
+        if (e.key === 'Escape') { closeModal(); cerrarModalHab(); cerrarModalAlta(); }
       });
 
       window.openModal = function (id) {
@@ -226,6 +271,7 @@ block contenido
         document.getElementById('modal-sexo').value = cama.sexo || '';
         document.getElementById('modal-form').action = `/camas/${id}/edit`;
         document.getElementById('delete-form').action = `/camas/${id}/delete`;
+        document.getElementById('alta-btn').classList.toggle('hidden', !(cama.estado === 'ocupada' && cama.paciente));
 
         if (cama.paciente) {
           document.getElementById('paciente-info').classList.remove('hidden');
