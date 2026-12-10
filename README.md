@@ -47,3 +47,30 @@ B) te deberia preguntrar tu contraseña de postgres y cargarte la base de datos
 
 una vez terminado en una nueva terminal bash ejecutar el comando:
 npm start (o npm run dev para recargar al guardar) y entrar a la primera pagina http://localhost:3000/inicio
+## Estructura del proyecto
+
+```
+app.js                  Configuración de Express (vistas, sesión, middlewares) y montaje de las rutas
+configuracion/          Conexión a PostgreSQL (conexionBD.js) y store de sesiones (sesionStore.js)
+middlewares/auth.js     Control de acceso por rol: requiereRol, soloDoctor, soloPaciente
+rutas/                  Un router por módulo:
+  auth.js                 inicio, registro, login, logout y proceso de ingreso
+  turnos.js               turnos de pacientes
+  derivaciones.js         derivaciones médicas
+  pacientes.js            pacientes y admisiones
+  habitaciones.js         habitaciones, camas y alas
+  emergencias.js          asignación de cama de emergencia
+  api.js                  endpoints /api y /test-db
+vistas/                 Plantillas Pug (layout.pug es la base compartida)
+respaldo/hospital.sql   Script de la base de datos
+```
+
+Las sesiones se guardan en la tabla `sesiones` de PostgreSQL (se crea sola al iniciar la aplicación), de modo que funcionan también en Vercel, donde no hay memoria compartida entre instancias.
+
+## Roles y flujo para probar
+
+- **Paciente:** registrarse desde "Ingresar" > "Regístrate", iniciar sesión y sacar un turno en `/turno`.
+- **Médico (staff):** registrarse con el código de staff (`CODIGO_REGISTRO_STAFF`) e iniciar sesión. Desde ahí puede usar habitaciones (`/habitaciones`), alas (`/alas`), pacientes (`/pacientes`), admisiones (`/admisiones`) y derivaciones (`/derivacion`).
+- **Emergencia (pública):** `/emergencia` no requiere iniciar sesión y asigna una cama libre de la sala de emergencias según el sexo indicado.
+
+Las rutas de cada rol están protegidas: si no se tiene el rol correspondiente, los GET redirigen a `/inicio?error=acceso_denegado` y el resto de los métodos responden 403.
