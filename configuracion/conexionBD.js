@@ -8,6 +8,25 @@ const pool = new Pool({
   }
 });
 
+// Una desconexión de un cliente inactivo (Neon) no debe tirar el proceso
+pool.on('error', err => console.error('Error inesperado en el pool:', err));
+
+// Ejecuta fn(client) dentro de una transacción: COMMIT si termina bien, ROLLBACK si falla
+pool.enTransaccion = async function enTransaccion(fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const resultado = await fn(client);
+    await client.query('COMMIT');
+    return resultado;
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) { /* conexión ya caída */ }
+    throw err;
+  } finally {
+    client.release();
+  }
+};
+
 pool.connect()
 .then(client => {
 console.log('Conexión exitosa a Neon');

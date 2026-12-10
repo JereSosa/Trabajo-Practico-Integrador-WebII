@@ -1,0 +1,42 @@
+extends ../layout
+
+block titulo
+  h1.text-3xl.font-bold.mb-6.text-white.mt-20 Mi perfil
+
+mixin dato(etiqueta, valor)
+  div
+    dt.text-xs.uppercase.text-gray-400= etiqueta
+    dd.text-white= valor || '–'
+
+block contenido
+  a(href="/inicio" class="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded mb-6 inline-block") ← Volver al inicio
+
+  .grid.gap-6(class="grid-cols-1 md:grid-cols-2")
+    section.bg-gray-800.rounded-xl.p-6.shadow-lg
+      h2.text-xl.font-bold.mb-1.text-blue-300 Datos personales
+      p.text-sm.text-gray-400.mb-4 Son datos de identidad y clínicos: no se modifican desde acá. Si hay un error, consultá en admisión.
+      dl.grid.gap-3
+        +dato('Nombre', perfil.nombre)
+        +dato('Email (usuario de ingreso)', perfil.email)
+        +dato('DNI', perfil.dni)
+        +dato('Sexo', perfil.sexo === 'M' ? 'Masculino' : perfil.sexo === 'F' ? 'Femenino' : null)
+        +dato('Fecha de nacimiento', perfil.fecha_nacimiento ? new Date(perfil.fecha_nacimiento).toLocaleDateString('es-AR', { timeZone: 'UTC' }) : null)
+        +dato('Tipo de sangre', perfil.tipo_sangre)
+
+    section.bg-gray-800.rounded-xl.p-6.shadow-lg
+      h2.text-xl.font-bold.mb-4.text-blue-300 Datos de contacto
+      form(method="post" action="/mi-perfil" class="space-y-4 text-gray-900")
+        div
+          label.block.text-sm.text-gray-300(for="telefono") Teléfono
+          input#telefono(type="tel" name="telefono" required maxlength="20" value=perfil.telefono || '' class="w-full border p-2 rounded text-gray-900 focus:ring-2 focus:ring-blue-400")
+        div
+          label.block.text-sm.text-gray-300(for="direccion") Dirección
+          input#direccion(type="text" name="direccion" maxlength="200" value=perfil.direccion || '' class="w-full border p-2 rounded text-gray-900 focus:ring-2 focus:ring-blue-400")
+        div
+          label.block.text-sm.text-gray-300(for="contacto_emergencia") Contacto de emergencia
+          input#contacto_emergencia(type="tel" name="contacto_emergencia" maxlength="20" value=perfil.contacto_emergencia || '' class="w-full border p-2 rounded text-gray-900 focus:ring-2 focus:ring-blue-400")
+        div
+          label.block.text-sm.text-gray-300(for="obra_social") Obra social
+          input#obra_social(type="text" name="obra_social" maxlength="100" value=perfil.obra_social || '' class="w-full border p-2 rounded text-gray-900 focus:ring-2 focus:ring-blue-400")
+        div.text-right
+          button(type="submit" class="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-6 rounded") Guardar cambios

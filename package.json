@@ -1,4 +1,14 @@
 {
+  "name": "his-hospital",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sistema HIS - gestion de internaciones hospitalarias",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "node --watch app.js",
+    "migrar": "node scripts/migrar.js"
+  },
   "dependencies": {
     "bcryptjs": "^3.0.2",
     "dotenv": "^16.5.0",

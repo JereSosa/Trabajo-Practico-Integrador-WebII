@@ -26,10 +26,9 @@ block contenido
     label.block.text-white Motivo de derivación o consulta:
     input(
       type="text"
-      name="motivo"
-      readonly
-      value=paciente.motivo_derivacion || 'Emergencia'
-      class="w-full p-2 rounded bg-gray-100 text-gray-800"
+      name="motivo_derivacion"
+      value=paciente.motivo_derivacion
+      class="w-full p-2 rounded text-gray-900"
     )
 
     label.block.text-white Médico que lo derivó:

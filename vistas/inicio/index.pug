@@ -3,10 +3,7 @@ extends ../layout
 block contenido
   .text-center.mt-24
     h1.text-5xl.font-bold.mb-12 Sistema HIS - Hospital Central
-    if success == 'turno'
-      div(class="bg-green-600 text-white text-center py-2 px-4 rounded mb-6 font-semibold shadow")
-        | ✅ Turno registrado con éxito
-    else if success == 'admitido'
+    if success == 'admitido'
       div(class="bg-green-600 text-white text-center py-2 px-4 rounded mb-6 font-semibold shadow")
         | ✅ Paciente admitido con éxito    
     div(class="flex flex-col md:flex-row items-center justify-center gap-6")
@@ -20,7 +17,7 @@ block contenido
           i.fas.fa-calendar-check.mr-2
           | Sacar turno
 
-      if usuario && usuario.rol == 'doctor'
+      if usuario && usuario.rol == 'medico'
         form(action="/proceso-ingreso" method="post")
           input(type="hidden" name="motivo" value="derivacion")
           button(
@@ -39,28 +36,74 @@ block contenido
           i.fas.fa-ambulance
           | EMERGENCIA
 
-    if usuario && usuario.rol == 'doctor'
+    if usuario && usuario.rol != 'paciente'
         div(class="mt-12 flex flex-col md:flex-row items-center justify-center gap-6")
           a(
             href="/habitaciones"
             class="bg-blue-700 hover:bg-blue-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
           )
             i.fas.fa-bed.mr-2
-            | Ir a Habitaciones
+            | #{usuario.rol === 'enfermero' ? 'Ver camas y fichas' : 'Ir a Habitaciones'}
 
+          if usuario.rol !== 'enfermero'
+            a(
+              href="/pacientes"
+              class="bg-green-700 hover:bg-green-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
+            )
+              i.fas.fa-user-injured.mr-2
+              | Ver Pacientes
+
+          if usuario.rol !== 'enfermero'
+            a(
+              href="/admisiones"
+              class="bg-indigo-700 hover:bg-indigo-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
+            )
+              i.fas.fa-user-plus.mr-2
+              | Admisión de Pacientes
+
+          if usuario.rol === 'medico'
+            a(
+              href="/historial"
+              class="bg-teal-700 hover:bg-teal-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
+            )
+              i.fas.fa-notes-medical.mr-2
+              | Historial clínico
+
+          if usuario.rol !== 'enfermero'
+            a(
+              href="/turnos"
+              class="bg-yellow-600 hover:bg-yellow-700 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
+            )
+              i.fas.fa-calendar-check.mr-2
+              | Agenda de turnos
+
+          if usuario.rol === 'admision'
+            a(
+              href="/alas"
+              class="bg-pink-700 hover:bg-pink-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
+            )
+              i.fas.fa-hospital.mr-2
+              | Administrar alas
+    else if usuario && usuario.rol == 'paciente'
+        div(class="mt-12 flex flex-col md:flex-row items-center justify-center gap-6")
           a(
-            href="/pacientes"
-            class="bg-green-700 hover:bg-green-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
+            href="/mis-turnos"
+            class="bg-blue-700 hover:bg-blue-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
           )
-            i.fas.fa-user-injured.mr-2
-            | Ver Pacientes
+            i.fas.fa-calendar-alt.mr-2
+            | Mis turnos
 
           a(
-            href="/admisiones"
+            href="/mi-historial"
+            class="bg-teal-700 hover:bg-teal-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
+          )
+            i.fas.fa-notes-medical.mr-2
+            | Mi historial
+
+          a(
+            href="/mi-perfil"
             class="bg-indigo-700 hover:bg-indigo-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
           )
-            i.fas.fa-user-plus.mr-2
-            | Admisión de Pacientes
-    else
-        // no muestra nada
+            i.fas.fa-user-circle.mr-2
+            | Mi perfil
 

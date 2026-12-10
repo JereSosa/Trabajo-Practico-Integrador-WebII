@@ -1,0 +1,46 @@
+extends ../layout
+
+block titulo
+  h1.text-3xl.font-bold.mb-6.text-white Historial Clínico
+
+block contenido
+  a(href="/inicio" class="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded mb-6 inline-block") ← Volver al inicio
+
+  form(method="get" action="/historial" class="flex gap-2 mb-6")
+    label.sr-only(for="q") Buscar por nombre o DNI
+    input#q(type="search" name="q" value=q maxlength="100" placeholder="Buscar por nombre o DNI" class="border p-2 rounded text-gray-900 w-full max-w-md")
+    button(type="submit" class="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded") Buscar
+    if q
+      a(href="/historial" class="text-blue-300 hover:underline self-center") Limpiar
+
+  if altas.length
+    table.table-auto.w-full.text-sm.text-left.text-white.border
+      thead
+        tr.bg-gray-700
+          th.px-4.py-2 Paciente
+          th.px-4.py-2 DNI
+          th.px-4.py-2 Ubicación
+          th.px-4.py-2 Ingreso
+          th.px-4.py-2 Alta
+          th.px-4.py-2 Tipo
+          th.px-4.py-2 Médico de alta
+          th.px-4.py-2 Detalle
+      tbody
+        each a in altas
+          tr.border-t
+            td.px-4.py-2
+              = a.paciente_nombre
+              if a.es_nn
+                span.ml-2.bg-red-600.text-white.text-xs.font-bold.px-2.py-1.rounded(title="Paciente sin identificar (emergencia)") NN
+            td.px-4.py-2= a.dni || '–'
+            td.px-4.py-2 #{a.ala} – #{a.habitacion}
+            td.px-4.py-2= formatearFecha(a.fecha_ingreso)
+            td.px-4.py-2= formatearFecha(a.fecha_alta)
+            td.px-4.py-2= tiposAlta[a.tipo_alta] || a.tipo_alta
+            td.px-4.py-2= a.medico_alta
+            td.px-4.py-2
+              a(href=`/historial/${a.id}` class="text-blue-400 hover:underline") Ver
+  else if q
+    p.text-white No se encontraron altas para "#{q}".
+  else
+    p.text-white Todavía no hay altas registradas.

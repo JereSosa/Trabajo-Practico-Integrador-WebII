@@ -21,65 +21,156 @@ html(lang="es")
     //====================================================================================
     div.absolute.top-0.right-0.m-2
       if !usuario
-        button#login-toggle(type="button" class="flex items-center space-x-2 focus:outline-none")
+        button#login-toggle(type="button" aria-haspopup="dialog" class="flex items-center space-x-2 focus:outline-none")
           span.font-semibold.text-white Ingresar
           i.fas.fa-user-circle.text-white.text-3xl
       else
         span.font-semibold.text-white
           | Bienvenido, 
-          if usuario.rol === 'doctor'
-            | Dr. #{usuario.nombre}
-          else if usuario.rol === 'paciente'
+          if usuario.rol === 'medico'
+            | Dr. #{usuario.nombre} (Medicina)
+          else if usuario.rol === 'enfermero'
+            | #{usuario.nombre} (Enfermería)
+          else if usuario.rol === 'admision'
+            | #{usuario.nombre} (Admisión)
+          else
             | #{usuario.nombre}
         a(href="/logout" class="text-sm text-red-300 hover:underline ml-2") Cerrar sesión
+    //– Navegación del paciente ––
+    if usuario && usuario.rol === 'paciente'
+      nav(class="absolute top-0 left-0 m-2 flex flex-wrap gap-4 text-sm font-semibold" aria-label="Portal del paciente")
+        a(href="/mis-turnos" class="text-blue-300 hover:underline") Mis turnos
+        a(href="/turno" class="text-blue-300 hover:underline") Sacar turno
+        a(href="/mi-historial" class="text-blue-300 hover:underline") Mi historial
+        a(href="/mi-perfil" class="text-blue-300 hover:underline") Mi perfil
     //====================================================================================
     // MENSAJES DE ÉXITO / ERROR (si existen)
     //====================================================================================
-    if success || error
-      div(
-        id="aviso-mensaje"
-        class="fixed top-5 left-1/2 transform -translate-x-1/2 z-50"
-        style="min-width:400px;"
-      )
-        if success == 'staff'
-          div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg animate-bounce")
-            | ¡Registro de staff exitoso!
-        else if success == 'paciente'
-          div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg animate-bounce")
-            | ¡Registro de paciente exitoso!
-        else if error == 'usuario_existente'
-          div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
-            | Usuario o email ya registrado.
-        else if error == 'codigo'
-          div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
-            | Código de registro incorrecto.
-        else if error == 'sexo_mixto'
-          div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
-            | No se puede asignar sexo diferente en una habitación común.
-        else if error
-          div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
-            | #{error}
+    div(
+      id="aviso-mensaje"
+      class="fixed top-5 left-1/2 transform -translate-x-1/2 z-50"
+      style="min-width:400px;"
+      role="status"
+      aria-live="polite"
+    )
+      if success == 'staff'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg animate-bounce")
+          | ¡Registro de staff exitoso!
+      else if success == 'paciente'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg animate-bounce")
+          | ¡Registro de paciente exitoso!
+      else if success == 'cama_agregada'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Cama agregada correctamente.
+      else if success == 'habitacion_creada'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Habitación creada correctamente.
+      else if success == 'paciente_eliminado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Paciente eliminado correctamente.
+      else if success == 'emergencia'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Emergencia registrada. Paciente #{nn || 'NN'} internado en una cama de emergencia.
+      else if success == 'alta'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Alta registrada. La cama quedó en higienización.
+      else if success == 'admitido'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Paciente admitido: la internación quedó registrada y la cama ocupada.
+      else if success == 'identificado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Paciente identificado: los datos reemplazan al registro NN.
+      else if success == 'identificado_fusionado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Paciente identificado: la internación pasó a su historia existente.
+      else if success == 'trasladado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Paciente trasladado a sala. La cama de emergencias quedó en higienización.
+      else if success == 'cancelada'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Internación cancelada. La cama quedó liberada.
+      else if success == 'turno'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Turno solicitado con éxito.
+      else if success == 'perfil'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Datos de contacto actualizados.
+      else if success == 'turno_atendido'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Turno marcado como atendido.
+      else if success == 'antecedentes'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Antecedentes guardados.
+      else if success == 'enfermeria'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Evaluación de enfermería registrada.
+      else if success == 'evaluacion_medica'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Evaluación médica registrada.
+      else if success == 'estudio_solicitado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Estudio solicitado.
+      else if success == 'resultado_cargado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Resultado cargado: el estudio quedó realizado.
+      else if success == 'estudio_cancelado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Estudio cancelado.
+      else if success == 'medicacion_indicada'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Medicación indicada.
+      else if success == 'medicacion_suspendida'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Medicación suspendida.
+      else if success == 'turno_cancelado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Turno cancelado.
+      else if error == 'usuario_existente'
+        div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Usuario o email ya registrado.
+      else if error == 'codigo'
+        div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Código de registro incorrecto.
+      else if error == 'sexo_mixto'
+        div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | No se puede asignar sexo diferente en una habitación común.
+      else if error == 'cama_ocupada'
+        div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | La cama ya está ocupada por otro paciente. Libérela primero.
+      else if error == 'paciente_ya_internado'
+        div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | El paciente ya está internado en otra cama.
+      else if error == 'cama_inexistente'
+        div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | La cama no existe.
+      else if error == 'paciente_inexistente'
+        div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | El paciente no existe.
+      else if error
+        div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | #{error}
 
     //====================================================================================
     // MODAL LOGIN (backdrop z-50, contenido z-60)
     //====================================================================================
     div#login-modal(class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden")
-      div(class="bg-white rounded-lg w-96 p-6 relative z-60 text-gray-900")
-        button#login-close(type="button" class="absolute top-2 right-2 text-gray-500 hover:text-gray-700")
-          i.fas.fa-times
+      div(class="bg-white rounded-lg w-96 p-6 relative z-60 text-gray-900" role="dialog" aria-modal="true" aria-labelledby="login-titulo")
+        h2#login-titulo.sr-only Ingresar
+        button#login-close(type="button" aria-label="Cerrar" class="absolute top-2 right-2 text-gray-500 hover:text-gray-700")
+          i.fas.fa-times(aria-hidden="true")
         //– TABS ––
         div(class="flex border-b mb-4")
           button#tab-paciente(type="button" class="flex-1 py-2 text-center border-b-2 border-blue-500 font-semibold")
             | Paciente
           button#tab-staff(type="button" class="flex-1 py-2 text-center text-gray-600")
-            | Staff Médico
+            | Personal
 
         //– FORMULARIO PACIENTE ––
         form#form-paciente(action="/login/paciente" method="post" class="space-y-4")
-          label.block.mb-1 Email:
-          input(type="email" name="email" required class="w-full border p-2 rounded")
-          label.block.mb-1 Contraseña:
-          input(type="password" name="password" required class="w-full border p-2 rounded")
+          label.block.mb-1(for="lp-email") Email:
+          input(type="email" id="lp-email" name="email" required class="w-full border p-2 rounded")
+          label.block.mb-1(for="lp-password") Contraseña:
+          input(type="password" id="lp-password" name="password" required class="w-full border p-2 rounded")
           button(type="submit" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 rounded")
             | Entrar como Paciente
           div.text-center.mt-2
@@ -88,37 +179,43 @@ html(lang="es")
 
         //– FORMULARIO STAFF ––
         form#form-staff(action="/login/staff" method="post" class="space-y-4 hidden")
-          label.block.mb-1 Usuario:
-          input(type="text" name="usuario" required class="w-full border p-2 rounded")
-          label.block.mb-1 Contraseña:
-          input(type="password" name="password" required class="w-full border p-2 rounded")
+          label.block.mb-1(for="ls-usuario") Usuario:
+          input(type="text" id="ls-usuario" name="usuario" required class="w-full border p-2 rounded")
+          label.block.mb-1(for="ls-password") Contraseña:
+          input(type="password" id="ls-password" name="password" required class="w-full border p-2 rounded")
           button(type="submit" class="w-full bg-green-500 hover:bg-green-600 text-white font-semibold py-2 rounded")
-            | Entrar como Staff Médico
+            | Entrar como Personal
           div.text-center.mt-2
             a#enlace-registro-staff(href="#" class="text-blue-600 hover:underline")
-              | ¿Eres médico nuevo? Regístrate
+              | ¿Eres personal nuevo? Regístrate
 
     //====================================================================================
     // MODAL REGISTRO STAFF
     //====================================================================================
     div#registro-staff-modal(class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden")
-      div(class="bg-white rounded-lg w-96 p-6 relative z-60 text-gray-900")
-        button#registro-staff-close(type="button" class="absolute top-2 right-2 text-gray-500 hover:text-gray-700")
-          i.fas.fa-times
-        h2.text-2xl.font-bold.mb-4.text-blue-700 Registro Staff Médico
+      div(class="bg-white rounded-lg w-96 p-6 relative z-60 text-gray-900" role="dialog" aria-modal="true" aria-labelledby="registro-staff-titulo")
+        button#registro-staff-close(type="button" aria-label="Cerrar" class="absolute top-2 right-2 text-gray-500 hover:text-gray-700")
+          i.fas.fa-times(aria-hidden="true")
+        h2#registro-staff-titulo.text-2xl.font-bold.mb-4.text-blue-700 Registro de personal
         form(action="/registro-staff" method="post" class="space-y-4")
-          label.block.mb-1 Nombre:
-          input(type="text" name="nombre" required class="w-full border p-2 rounded")
-          label.block.mb-1 Usuario:
-          input(type="text" name="usuario" required class="w-full border p-2 rounded")
-          label.block.mb-1 Email:
-          input(type="email" name="email" required class="w-full border p-2 rounded")
-          label.block.mb-1 Contraseña:
-          input(type="password" name="password" required class="w-full border p-2 rounded")
-          label.block.mb-1 Especialidad:
-          input(type="text" name="especialidad" class="w-full border p-2 rounded")
-          label.block.mb-1 Código de registro:
-          input(type="password" name="codigo_registro" required class="w-full border p-2 rounded")
+          label.block.mb-1(for="rs-rol") Rol:
+          select(id="rs-rol" name="rol" required class="w-full border p-2 rounded")
+            option(value="medico" selected) Médico
+            option(value="enfermero") Enfermero
+            option(value="admision") Admisión
+          label.block.mb-1(for="rs-nombre") Nombre:
+          input(type="text" id="rs-nombre" name="nombre" required class="w-full border p-2 rounded")
+          label.block.mb-1(for="rs-usuario") Usuario:
+          input(type="text" id="rs-usuario" name="usuario" required class="w-full border p-2 rounded")
+          label.block.mb-1(for="rs-email") Email:
+          input(type="email" id="rs-email" name="email" required class="w-full border p-2 rounded")
+          label.block.mb-1(for="rs-password") Contraseña:
+          input(type="password" id="rs-password" name="password" required class="w-full border p-2 rounded")
+          div#rs-bloque-especialidad
+            label.block.mb-1(for="rs-especialidad") Especialidad (solo médicos):
+            input(type="text" id="rs-especialidad" name="especialidad" required class="w-full border p-2 rounded")
+          label.block.mb-1(for="rs-codigo_registro") Código de registro:
+          input(type="password" id="rs-codigo_registro" name="codigo_registro" required class="w-full border p-2 rounded")
           button(type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded")
             | Registrarme
 
@@ -126,21 +223,21 @@ html(lang="es")
     // MODAL REGISTRO PACIENTE
     //====================================================================================
     div#registro-paciente-modal(class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden")
-      div(class="bg-white rounded-lg w-96 p-6 relative z-60 text-gray-900")
-        button#registro-paciente-close(type="button" class="absolute top-2 right-2 text-gray-500 hover:text-gray-700")
-          i.fas.fa-times
-        h2.text-2xl.font-bold.mb-4.text-blue-700 Registro de Paciente
+      div(class="bg-white rounded-lg w-96 p-6 relative z-60 text-gray-900" role="dialog" aria-modal="true" aria-labelledby="registro-paciente-titulo")
+        button#registro-paciente-close(type="button" aria-label="Cerrar" class="absolute top-2 right-2 text-gray-500 hover:text-gray-700")
+          i.fas.fa-times(aria-hidden="true")
+        h2#registro-paciente-titulo.text-2xl.font-bold.mb-4.text-blue-700 Registro de Paciente
         form(action="/registro-paciente" method="post" class="space-y-4")
-          label.block.mb-1 Nombre:
-          input(type="text" name="nombre" required class="w-full border p-2 rounded")
-          label.block.mb-1 Email:
-          input(type="email" name="email" required class="w-full border p-2 rounded")
-          label.block.mb-1 Contraseña:
-          input(type="password" name="password" required class="w-full border p-2 rounded")
-          label.block.mb-1 Teléfono:
-          input(type="text" name="telefono" required class="w-full border p-2 rounded")
-          label.block.mb-1 Sexo:
-          select(name="sexo" required class="w-full border p-2 rounded")
+          label.block.mb-1(for="rp-nombre") Nombre:
+          input(type="text" id="rp-nombre" name="nombre" required class="w-full border p-2 rounded")
+          label.block.mb-1(for="rp-email") Email:
+          input(type="email" id="rp-email" name="email" required class="w-full border p-2 rounded")
+          label.block.mb-1(for="rp-password") Contraseña:
+          input(type="password" id="rp-password" name="password" required class="w-full border p-2 rounded")
+          label.block.mb-1(for="rp-telefono") Teléfono:
+          input(type="text" id="rp-telefono" name="telefono" required class="w-full border p-2 rounded")
+          label.block.mb-1(for="rp-sexo") Sexo:
+          select(id="rp-sexo" name="sexo" required class="w-full border p-2 rounded")
             option(value="" disabled selected) Selecciona…
             option(value="M") Masculino
             option(value="F") Femenino
@@ -153,14 +250,15 @@ html(lang="es")
     //====================================================================================
     if showSidebar
       aside#sidebar.fixed.top-0.left-0.h-full.w-60.bg-blue-900.p-6.text-white.z-50.shadow-2xl.transform.-translate-x-full.transition-all
-        button#close-sidebar.text-2xl.absolute.top-4.right-4(type="button") &times;
+        button#close-sidebar.text-2xl.absolute.top-4.right-4(type="button" aria-label="Cerrar menú") &times;
         h2.text-xl.font-bold.mb-8 Menú
 
         //– Link al CRUD de Alas ––
-        a(
-          href="/alas"
-          class="block mb-4 py-2 px-3 bg-indigo-500 hover:bg-indigo-700 rounded text-center text-white font-semibold shadow"
-        ) Administrar Alas
+        if usuario && usuario.rol === 'admision'
+          a(
+            href="/alas"
+            class="block mb-4 py-2 px-3 bg-indigo-500 hover:bg-indigo-700 rounded text-center text-white font-semibold shadow"
+          ) Administrar Alas
 
         //– Botones de filtro de camas ––
         button.sidebar-btn(
@@ -210,61 +308,70 @@ html(lang="es")
     //====================================================================================
     script.
       document.addEventListener('DOMContentLoaded', function(){
-        // Toggle login modal
-        const toggle      = document.getElementById('login-toggle');
-        const modal       = document.getElementById('login-modal');
-        const closeBtn    = document.getElementById('login-close');
-        const tabPac      = document.getElementById('tab-paciente');
-        const tabStaff    = document.getElementById('tab-staff');
-        const formPac     = document.getElementById('form-paciente');
-        const formStaff   = document.getElementById('form-staff');
+        // Los elementos del login/registro no existen cuando hay sesión iniciada
+        const $ = id => document.getElementById(id);
+        const alClick = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
 
-        toggle.addEventListener('click', e => {
+        // Toggle login modal
+        const modal     = $('login-modal');
+        const tabPac    = $('tab-paciente');
+        const tabStaff  = $('tab-staff');
+        const formPac   = $('form-paciente');
+        const formStaff = $('form-staff');
+
+        alClick('login-toggle', e => {
           e.stopPropagation();
-          modal.classList.remove('hidden');
+          if (modal) modal.classList.remove('hidden');
         });
-        closeBtn.addEventListener('click', () => modal.classList.add('hidden'));
-        modal.addEventListener('click', e => {
-          if (e.target === modal) modal.classList.add('hidden');
-        });
+        alClick('login-close', () => { if (modal) modal.classList.add('hidden'); });
+        if (modal) {
+          modal.addEventListener('click', e => {
+            if (e.target === modal) modal.classList.add('hidden');
+          });
+        }
 
         // Cambiar pestañas dentro del modal
-        tabPac.addEventListener('click', () => {
-          tabPac.classList.add('border-blue-500','font-semibold');
-          tabPac.classList.remove('text-gray-600');
-          tabStaff.classList.remove('border-blue-500','font-semibold');
-          tabStaff.classList.add('text-gray-600');
-          formPac.classList.remove('hidden');
-          formStaff.classList.add('hidden');
-        });
-        tabStaff.addEventListener('click', () => {
-          tabStaff.classList.add('border-blue-500','font-semibold');
-          tabStaff.classList.remove('text-gray-600');
-          tabPac.classList.remove('border-blue-500','font-semibold');
-          tabPac.classList.add('text-gray-600');
-          formStaff.classList.remove('hidden');
-          formPac.classList.add('hidden');
-        });
+        if (tabPac && tabStaff && formPac && formStaff) {
+          tabPac.addEventListener('click', () => {
+            tabPac.classList.add('border-blue-500','font-semibold');
+            tabPac.classList.remove('text-gray-600');
+            tabStaff.classList.remove('border-blue-500','font-semibold');
+            tabStaff.classList.add('text-gray-600');
+            formPac.classList.remove('hidden');
+            formStaff.classList.add('hidden');
+          });
+          tabStaff.addEventListener('click', () => {
+            tabStaff.classList.add('border-blue-500','font-semibold');
+            tabStaff.classList.remove('text-gray-600');
+            tabPac.classList.remove('border-blue-500','font-semibold');
+            tabPac.classList.add('text-gray-600');
+            formStaff.classList.remove('hidden');
+            formPac.classList.add('hidden');
+          });
+        }
 
         // Abrir/cerra modales de registro STAFF/PACIENTE
-        document.getElementById('enlace-registro-staff').addEventListener('click', e => {
+        const alternarModal = (idEnlace, idModal, mostrar) => alClick(idEnlace, e => {
           e.preventDefault();
-          document.getElementById('registro-staff-modal').classList.remove('hidden');
+          const m = $(idModal);
+          if (m) m.classList.toggle('hidden', !mostrar);
         });
-        document.getElementById('registro-staff-close').addEventListener('click', () => {
-          document.getElementById('registro-staff-modal').classList.add('hidden');
-        });
-        document.getElementById('enlace-registro-paciente').addEventListener('click', e => {
-          e.preventDefault();
-          document.getElementById('registro-paciente-modal').classList.remove('hidden');
-        });
-        document.getElementById('registro-paciente-close').addEventListener('click', () => {
-          document.getElementById('registro-paciente-modal').classList.add('hidden');
+        alternarModal('enlace-registro-staff', 'registro-staff-modal', true);
+        alternarModal('registro-staff-close', 'registro-staff-modal', false);
+        alternarModal('enlace-registro-paciente', 'registro-paciente-modal', true);
+        alternarModal('registro-paciente-close', 'registro-paciente-modal', false);
+
+        // La especialidad solo se pide a los médicos
+        const selRol = $('rs-rol');
+        if (selRol) selRol.addEventListener('change', () => {
+          const esMedico = selRol.value === 'medico';
+          $('rs-bloque-especialidad').classList.toggle('hidden', !esMedico);
+          $('rs-especialidad').required = esMedico;
         });
 
         // Auto-cerrar el aviso después de 3 segundos
         const aviso = document.getElementById('aviso-mensaje');
-        if (aviso) setTimeout(() => aviso.classList.add('hidden'), 3000);
+        if (aviso && aviso.children.length) setTimeout(() => aviso.replaceChildren(), 3000);
 
         // Si existe sidebar: activamos la lógica de abrir/cerrar
         const menuBtn = document.getElementById('menu-btn');

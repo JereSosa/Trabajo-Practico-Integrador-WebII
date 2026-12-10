@@ -1,0 +1,56 @@
+//- Sección "Evaluaciones de enfermería" de la ficha (usa ficha, activa y evaluacionesEnfermeria)
+section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
+  h2.text-xl.font-bold.mb-4.text-blue-300 Evaluaciones de enfermería
+
+  if activa && puede.enfermeria
+    form.mb-6.border.border-gray-600.rounded.p-4(method="POST" action=`/internaciones/${f.id}/enfermeria`)
+      h3.font-semibold.mb-3 Nueva evaluación de enfermería
+      p.text-xs.text-gray-400.mb-3 Los cinco signos vitales marcados con * son obligatorios; la saturación es opcional.
+      .grid.gap-4.mb-4(class="grid-cols-2 md:grid-cols-5")
+        div
+          label.text-sm.font-semibold.block.mb-1(for="enf-sistolica") Presión sistólica *
+          input#enf-sistolica(type="number" name="presion_sistolica" required min="50" max="260" step="1" placeholder="mmHg" class="w-full border rounded px-2 py-1 text-black")
+        div
+          label.text-sm.font-semibold.block.mb-1(for="enf-diastolica") Presión diastólica *
+          input#enf-diastolica(type="number" name="presion_diastolica" required min="30" max="160" step="1" placeholder="mmHg" class="w-full border rounded px-2 py-1 text-black")
+        div
+          label.text-sm.font-semibold.block.mb-1(for="enf-fc") Frec. cardíaca *
+          input#enf-fc(type="number" name="frecuencia_cardiaca" required min="20" max="250" step="1" placeholder="lat/min" class="w-full border rounded px-2 py-1 text-black")
+        div
+          label.text-sm.font-semibold.block.mb-1(for="enf-fr") Frec. respiratoria *
+          input#enf-fr(type="number" name="frecuencia_respiratoria" required min="5" max="60" step="1" placeholder="resp/min" class="w-full border rounded px-2 py-1 text-black")
+        div
+          label.text-sm.font-semibold.block.mb-1(for="enf-temperatura") Temperatura *
+          input#enf-temperatura(type="number" name="temperatura" required min="30" max="45" step="0.1" placeholder="°C" class="w-full border rounded px-2 py-1 text-black")
+        div
+          label.text-sm.font-semibold.block.mb-1(for="enf-saturacion") Saturación O₂
+          input#enf-saturacion(type="number" name="saturacion_oxigeno" min="50" max="100" step="1" placeholder="%" class="w-full border rounded px-2 py-1 text-black")
+      .grid.gap-4.mb-4(class="grid-cols-1 md:grid-cols-3")
+        div
+          label.text-sm.font-semibold.block.mb-1(for="enf-aspecto") Aspecto general (color de piel, respuesta a estímulos)
+          textarea#enf-aspecto(name="aspecto_general" rows="3" maxlength="2000" class="w-full border rounded px-2 py-1 text-black")
+        div
+          label.text-sm.font-semibold.block.mb-1(for="enf-sintomas") Síntomas principales
+          textarea#enf-sintomas(name="sintomas" rows="3" maxlength="2000" class="w-full border rounded px-2 py-1 text-black")
+        div
+          label.text-sm.font-semibold.block.mb-1(for="enf-plan") Plan de cuidados
+          textarea#enf-plan(name="plan_cuidados" rows="3" maxlength="2000" class="w-full border rounded px-2 py-1 text-black")
+      button(type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded") Registrar evaluación
+
+  if evaluacionesEnfermeria.length
+    .grid.gap-4
+      each e in evaluacionesEnfermeria
+        article.border.border-gray-600.rounded.p-4
+          p.text-xs.text-gray-400.mb-2 #{formatearFecha(e.fecha)} · #{e.registrado_por_nombre}
+          .flex.flex-wrap.gap-x-6.gap-y-1.text-sm.mb-3
+            span #[strong PA:] #{e.presion_sistolica}/#{e.presion_diastolica} mmHg
+            span #[strong FC:] #{e.frecuencia_cardiaca} lat/min
+            span #[strong FR:] #{e.frecuencia_respiratoria} resp/min
+            span #[strong Temp:] #{e.temperatura} °C
+            span #[strong SatO₂:] #{e.saturacion_oxigeno !== null ? e.saturacion_oxigeno + ' %' : '–'}
+          dl.grid.gap-3(class="grid-cols-1 md:grid-cols-3")
+            +dato('Aspecto general', e.aspecto_general)
+            +dato('Síntomas', e.sintomas)
+            +dato('Plan de cuidados', e.plan_cuidados)
+  else
+    p.text-gray-300 Todavía no hay evaluaciones de enfermería en esta internación.

@@ -1,0 +1,53 @@
+//- Sección "Medicación" de la ficha (usa f, activa, medicaciones y vias)
+section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
+  h2.text-xl.font-bold.mb-4.text-blue-300 Medicación
+
+  if activa && puede.medicacion
+    form.mb-6.border.border-gray-600.rounded.p-4(method="POST" action=`/internaciones/${f.id}/medicaciones`)
+      h3.font-semibold.mb-3 Indicar medicación
+      .grid.gap-4.mb-4(class="grid-cols-1 md:grid-cols-4")
+        div
+          label.text-sm.font-semibold.block.mb-1(for="medic-nombre") Medicamento *
+          input#medic-nombre(type="text" name="medicamento" required maxlength="120" class="w-full border rounded px-2 py-1 text-black")
+        div
+          label.text-sm.font-semibold.block.mb-1(for="medic-dosis") Dosis *
+          input#medic-dosis(type="text" name="dosis" required maxlength="60" placeholder="500 mg" class="w-full border rounded px-2 py-1 text-black")
+        div
+          label.text-sm.font-semibold.block.mb-1(for="medic-via") Vía *
+          select#medic-via(name="via" required class="w-full border rounded px-2 py-1 text-black")
+            each nombre, clave in vias
+              option(value=clave)= nombre
+        div
+          label.text-sm.font-semibold.block.mb-1(for="medic-frecuencia") Frecuencia *
+          input#medic-frecuencia(type="text" name="frecuencia" required maxlength="60" placeholder="cada 8 horas" class="w-full border rounded px-2 py-1 text-black")
+      p.text-xs.text-gray-400.mb-3 Para ajustar una dosis, suspendé la indicación actual e indicá la nueva.
+      button(type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded") Indicar medicación
+
+  if medicaciones.length
+    table.table-auto.w-full.text-sm.text-left.text-white.border
+      thead
+        tr.bg-gray-700
+          th.px-4.py-2 Medicamento
+          th.px-4.py-2 Dosis
+          th.px-4.py-2 Vía
+          th.px-4.py-2 Frecuencia
+          th.px-4.py-2 Indicada
+          th.px-4.py-2 Estado
+          if activa && puede.medicacion
+            th.px-4.py-2
+      tbody
+        each m in medicaciones
+          tr.border-t
+            td.px-4.py-2= m.medicamento
+            td.px-4.py-2= m.dosis
+            td.px-4.py-2= vias[m.via] || m.via
+            td.px-4.py-2= m.frecuencia
+            td.px-4.py-2 #{formatearFecha(m.desde)} · Dr. #{m.indicada_por_nombre}
+            td.px-4.py-2= m.suspendida ? 'Suspendida ' + formatearFecha(m.hasta) : 'Vigente'
+            if activa && puede.medicacion
+              td.px-4.py-2
+                if !m.suspendida
+                  form(method="POST" action=`/medicaciones/${m.id}/suspender`)
+                    button(type="submit" class="bg-red-600 hover:bg-red-700 text-white font-semibold px-3 py-1 rounded") Suspender
+  else
+    p.text-gray-300 No hay medicación indicada en esta internación.

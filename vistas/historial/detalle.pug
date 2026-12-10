@@ -1,0 +1,74 @@
+extends ../layout
+
+block titulo
+  h1.text-3xl.font-bold.mb-6.text-white Historial Clínico
+
+mixin dato(etiqueta, valor)
+  div
+    dt.text-xs.uppercase.text-gray-400= etiqueta
+    dd.text-white.whitespace-pre-line= valor || '–'
+
+block contenido
+  .flex.flex-wrap.gap-3.mb-6
+    a(href="/historial" class="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded inline-block") ← Volver al historial
+    a(href=`/internaciones/${registro.internacion_id}` class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded inline-block") Ver ficha
+
+  - const r = registro
+  .grid.gap-6(class="grid-cols-1 md:grid-cols-2")
+    section.bg-gray-800.rounded-xl.p-6.shadow-lg
+      h2.text-xl.font-bold.mb-4.text-blue-300 Paciente
+      dl.grid.gap-3
+        div
+          dt.text-xs.uppercase.text-gray-400 Nombre
+          dd.text-white
+            = r.paciente_nombre
+            if r.es_nn
+              span.ml-2.bg-red-600.text-white.text-xs.font-bold.px-2.py-1.rounded(title="Paciente sin identificar (emergencia)") NN
+        +dato('DNI', r.dni)
+        +dato('Sexo', r.sexo === 'M' ? 'Masculino' : r.sexo === 'F' ? 'Femenino' : null)
+        +dato('Tipo de sangre', r.tipo_sangre)
+        +dato('Obra social', r.obra_social)
+
+    section.bg-gray-800.rounded-xl.p-6.shadow-lg
+      h2.text-xl.font-bold.mb-4.text-blue-300 Ingreso
+      dl.grid.gap-3
+        +dato('Fecha de ingreso', formatearFecha(r.fecha_ingreso))
+        +dato('Origen', origenes[r.origen] || r.origen)
+        +dato('Motivo', r.motivo)
+        +dato('Ubicación', `${r.ala} – ${r.habitacion}${r.cama_id ? ' – Cama ' + r.cama_id : ''}`)
+        +dato('Internado por', r.medico_ingreso || (r.origen === 'emergencia' ? 'Emergencia sin médico asignado' : null))
+
+    section.bg-gray-800.rounded-xl.p-6.shadow-lg
+      h2.text-xl.font-bold.mb-4.text-blue-300 Derivación
+      if r.derivacion_id
+        dl.grid.gap-3
+          +dato('Derivado por', r.medico_derivante)
+          +dato('Especialidad', r.medico_derivante_especialidad)
+          +dato('Motivo de la derivación', r.motivo_derivacion)
+      else
+        p.text-gray-300 La internación no tuvo derivación asociada.
+
+    section.bg-gray-800.rounded-xl.p-6.shadow-lg
+      h2.text-xl.font-bold.mb-4.text-blue-300 Alta
+      dl.grid.gap-3
+        +dato('Fecha de alta', formatearFecha(r.fecha_alta))
+        +dato('Tipo de alta', tiposAlta[r.tipo_alta] || r.tipo_alta)
+        +dato('Médico de alta', r.medico_alta + (r.medico_alta_especialidad ? ' (' + r.medico_alta_especialidad + ')' : ''))
+        +dato('Duración de la estadía', formatearDuracion(r.segundos_estadia))
+
+    section.bg-gray-800.rounded-xl.p-6.shadow-lg(class="md:col-span-2")
+      h2.text-xl.font-bold.mb-4.text-blue-300 Cierre clínico
+      dl.grid.gap-3
+        +dato('Diagnóstico final', r.diagnostico_final)
+        +dato('Indicaciones', r.indicaciones)
+        +dato('Receta', r.receta)
+        +dato('Seguimiento', r.seguimiento)
+
+  //- Registros clínicos de la internación, en solo lectura (las mismas secciones de la ficha)
+  - const f = { id: registro.internacion_id }
+  - const activa = false
+  .mt-6
+    include ../internaciones/_enfermeria
+    include ../internaciones/_medica
+    include ../internaciones/_estudios
+    include ../internaciones/_medicacion

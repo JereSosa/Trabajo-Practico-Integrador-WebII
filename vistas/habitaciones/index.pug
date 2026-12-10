@@ -2,8 +2,8 @@ extends ../layout
 
 block contenido
   header.flex.items-center.justify-center.px-6.py-4.bg-gray-800.shadow-md.mb-8.relative
-    button#menu-btn.absolute.left-6.text-3xl.text-white(type="button")
-      i.fas.fa-bars
+    button#menu-btn.absolute.left-6.text-3xl.text-white(type="button" aria-label="Abrir menú")
+      i.fas.fa-bars(aria-hidden="true")
     h1.text-3xl.font-bold.text-white Gestión de Habitaciones
 
   main.px-6
@@ -18,7 +18,7 @@ block contenido
               .habitacion.flex.flex-col.gap-2.bg-gradient-to-r.from-gray-100.to-gray-300.rounded-xl.p-4.shadow
                 .flex.items-center.mb-1
                   h3.text-lg.font-bold.text-gray-800.flex-1 #{habitacion.nombre}
-                  if cantCamas < 2 || ala.nombre.toLowerCase().includes('emergencia')
+                  if usuario.rol === 'admision' && (cantCamas < 2 || ala.nombre.toLowerCase().includes('emergencia'))
                     button.add-cama-btn(type="button" data-hab=habitacion.id class="bg-blue-300 text-blue-900 text-sm font-bold px-2 py-1 rounded shadow hover:bg-blue-400") + Agregar Cama
 
                 .flex.flex-wrap.gap-2
@@ -29,32 +29,37 @@ block contenido
                         class=`${color} hover:scale-105`
                         data-id=cama.id
                         data-estado=cama.estado
+                        tabindex="0"
+                        role="button"
+                        aria-label=`Cama ${cama.id}, ${cama.estado}`
                       )
                         span.font-bold.text-lg #{cama.id}
                         i.fas.fa-bed.text-2xl.my-1
                         span.text-xs.break-words.max-w-full.text-center #{cama.estado}
           else
             .text-center.text-gray-600 No hay habitaciones creadas todavía.
-            button.add-habitacion-btn.bg-indigo-400.text-white.rounded.px-2.py-1.shadow.mt-2(type="button" data-ala=ala.id) + Crear Habitación
+            if usuario.rol === 'admision'
+              button.add-habitacion-btn.bg-indigo-400.text-white.rounded.px-2.py-1.shadow.mt-2(type="button" data-ala=ala.id) + Crear Habitación
 
   // Modal
   div#modal.hidden.fixed.inset-0.bg-black.bg-opacity-50.flex.items-center.justify-center.z-50
-    div(style="width: 90%;" class="bg-white text-gray-900 rounded-xl shadow-xl max-w-md p-6 relative")
-      h2.text-xl.font-bold.mb-4 Detalle de Cama
+    div(style="width: 90%;" class="bg-white text-gray-900 rounded-xl shadow-xl max-w-md p-6 relative" role="dialog" aria-modal="true" aria-labelledby="modal-titulo")
+      h2#modal-titulo.text-xl.font-bold.mb-4 Detalle de Cama
       form(method="POST" id="modal-form")
         input(type="hidden" name="id" id="modal-id")
         input(type="hidden" name="sexo" id="modal-sexo")
 
-        label.text-sm.font-semibold Estado
-        select#modal-estado(name="estado" class="w-full border rounded px-2 py-1 mb-4 text-black")
+        label.edicion-cama.text-sm.font-semibold(for="modal-estado") Estado
+        select#modal-estado.edicion-cama(name="estado" class="w-full border rounded px-2 py-1 mb-4 text-black")
           option(value="libre_higienizada") Libre Higienizada
           option(value="ocupada") Ocupada
           option(value="higienizando") Higienizando
 
-        label.text-sm.font-semibold Ficha del Paciente
+        span.text-sm.font-semibold.block Ficha del Paciente
 
         div#paciente-info.hidden.mb-4
           h3.font-semibold.mb-1 Información del Paciente
+          span#paciente-nn.hidden.inline-block.bg-red-600.text-white.text-xs.font-bold.px-2.py-1.rounded.mb-1(title="Paciente sin identificar (emergencia)") NN
           ul.text-sm.text-gray-700
             li
               strong Nombre:
@@ -76,27 +81,84 @@ block contenido
               span#paciente-motivo.ml-1
 
         div#paciente-select.mb-4
-          label.text-sm.font-semibold Seleccionar Paciente
+          label.text-sm.font-semibold(for="modal-paciente") Seleccionar Paciente
           select#modal-paciente(name="paciente_id" class="w-full border rounded px-2 py-1 text-black")
             option(value="") -- Seleccionar paciente --
             each p in pacientes_disponibles
               option(value=p.id)= p.nombre
 
         div.flex.justify-between.mt-4
-          button(type="submit" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded") Guardar
+          button.edicion-cama(type="submit" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded") Guardar
           button(type="button" onclick="closeModal()" class="text-gray-600 hover:underline") Cancelar
 
-      form(method="POST" id="delete-form" class="mt-2")
-        button(type="submit" class="bg-red-500 hover:bg-red-600 text-white w-full px-4 py-2 rounded mt-2") 🗑️ Eliminar
+      a#ficha-link.hidden(href="#" class="block text-center bg-blue-600 hover:bg-blue-700 text-white w-full px-4 py-2 rounded mt-4") Ver ficha
+      button#alta-btn.hidden(type="button" class="bg-green-600 hover:bg-green-700 text-white w-full px-4 py-2 rounded mt-4") Dar de alta
+
+      if usuario.rol === 'admision'
+        form(method="POST" id="delete-form" class="mt-2")
+          button(type="submit" class="bg-red-500 hover:bg-red-600 text-white w-full px-4 py-2 rounded mt-2") 🗑️ Eliminar
+
+  // Modal alta del paciente
+  div#alta-modal.hidden.fixed.inset-0.bg-black.bg-opacity-50.flex.items-center.justify-center.z-50
+    div(style="width: 90%; max-height: 90vh; overflow-y: auto;" class="bg-white text-gray-900 rounded-xl shadow-xl max-w-md p-6 relative" role="dialog" aria-modal="true" aria-labelledby="alta-titulo")
+      h2#alta-titulo.text-xl.font-bold.mb-1 Dar de alta
+      p.text-sm.text-gray-600.mb-4 Paciente: 
+        strong#alta-paciente
+      form(method="POST" id="alta-form")
+        label.text-sm.font-semibold(for="alta-tipo") Tipo de alta
+        select#alta-tipo(name="tipo_alta" required class="w-full border rounded px-2 py-1 mb-3 text-black")
+          option(value="medica") Alta médica
+          option(value="voluntaria") Alta voluntaria
+          option(value="derivacion_externa") Derivación a otro centro
+          option(value="fallecimiento") Fallecimiento
+        label.text-sm.font-semibold(for="alta-diagnostico") Diagnóstico final
+        textarea#alta-diagnostico(name="diagnostico_final" required rows="2" class="w-full border rounded px-2 py-1 mb-3 text-black")
+        label.text-sm.font-semibold(for="alta-indicaciones") Indicaciones
+        textarea#alta-indicaciones(name="indicaciones" rows="2" class="w-full border rounded px-2 py-1 mb-3 text-black")
+        label.text-sm.font-semibold(for="alta-receta") Receta
+        textarea#alta-receta(name="receta" rows="2" class="w-full border rounded px-2 py-1 mb-3 text-black")
+        label.text-sm.font-semibold(for="alta-seguimiento") Seguimiento
+        textarea#alta-seguimiento(name="seguimiento" rows="2" class="w-full border rounded px-2 py-1 mb-4 text-black")
+        div.flex.justify-between
+          button(type="submit" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded") Confirmar alta
+          button#alta-cancelar(type="button" class="text-gray-600 hover:underline") Cancelar
+
+  // Modal nueva habitación
+  div#habitacion-modal.hidden.fixed.inset-0.bg-black.bg-opacity-50.flex.items-center.justify-center.z-50
+    div(style="width: 90%;" class="bg-white text-gray-900 rounded-xl shadow-xl max-w-md p-6 relative" role="dialog" aria-modal="true" aria-labelledby="habitacion-titulo")
+      h2#habitacion-titulo.text-xl.font-bold.mb-4 Nueva Habitación
+      form#habitacion-form
+        label.text-sm.font-semibold(for="habitacion-nombre") Nombre de la habitación
+        input#habitacion-nombre(type="text" name="nombre" required maxlength="50" class="w-full border rounded px-2 py-1 mb-4 text-black")
+        div.flex.justify-between
+          button(type="submit" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded") Crear
+          button#habitacion-cancelar(type="button" class="text-gray-600 hover:underline") Cancelar
 
   // JS Variables
   script.
-    window.camas = !{JSON.stringify(camas)};
-    window.pacientes_disponibles = !{JSON.stringify(pacientes_disponibles)};
+    window.camas = !{jsonSeguro(camas)};
+    window.pacientes_disponibles = !{jsonSeguro(pacientes_disponibles)};
+    window.rolUsuario = !{jsonSeguro(usuario.rol)};
 
   // Scripts principales
   script.
     document.addEventListener('DOMContentLoaded', function () {
+      // Muestra un aviso en el contenedor del layout (mismo estilo que ?success= / ?error=)
+      function mostrarAviso(texto, esError) {
+        const aviso = document.getElementById('aviso-mensaje');
+        const msg = document.createElement('div');
+        msg.className = (esError ? 'bg-red-600' : 'bg-green-600') + ' text-white font-bold py-2 px-6 rounded shadow-lg';
+        msg.textContent = texto;
+        aviso.replaceChildren(msg);
+        setTimeout(() => msg.remove(), 3000);
+      }
+
+      // Texto de error que devuelve el servidor ({ error }) o uno por defecto
+      async function textoError(response, porDefecto) {
+        try { return (await response.json()).error || porDefecto; } catch (_) { return porDefecto; }
+      }
+
+      let camaActiva = null;
       document.querySelectorAll('.add-cama-btn').forEach(btn => {
         btn.addEventListener('click', async (e) => {
           const habitacion_id = e.target.getAttribute('data-hab');
@@ -105,32 +167,100 @@ block contenido
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ habitacion_id })
           });
-          if(response.ok){ alert("Cama agregada correctamente"); location.reload(); }
-          else if (response.status === 409){ alert("Máximo permitido de camas en esta habitación"); }
-          else { alert("Error al agregar cama"); }
+          if (response.ok) { location.href = '/habitaciones?success=cama_agregada'; }
+          else if (response.status === 409) { mostrarAviso("Máximo permitido de camas en esta habitación", true); }
+          else { mostrarAviso(await textoError(response, "Error al agregar cama"), true); }
         });
       });
 
+      const modalHab = document.getElementById('habitacion-modal');
+      const inputHab = document.getElementById('habitacion-nombre');
+      let alaNueva = null;
+      const cerrarModalHab = () => modalHab.classList.add('hidden');
+
+      // Alta: abre el formulario para la cama seleccionada y cierra el detalle
+      const modalAlta = document.getElementById('alta-modal');
+      const cerrarModalAlta = () => {
+        if (modalAlta.classList.contains('hidden')) return;
+        modalAlta.classList.add('hidden');
+        if (camaActiva) camaActiva.focus();
+      };
+      document.getElementById('alta-btn').addEventListener('click', () => {
+        const cama = window.camas.find(c => String(c.id) === document.getElementById('modal-id').value);
+        if (!cama || !cama.paciente) return;
+        document.getElementById('alta-paciente').textContent = cama.paciente.nombre;
+        document.getElementById('alta-form').action = `/camas/${cama.id}/alta`;
+        window.closeModal();
+        modalAlta.classList.remove('hidden');
+        document.getElementById('alta-diagnostico').focus();
+      });
+      document.getElementById('alta-cancelar').addEventListener('click', cerrarModalAlta);
+
       document.querySelectorAll('.add-habitacion-btn').forEach(btn => {
-        btn.addEventListener('click', async (e) => {
-          const ala_id = e.target.getAttribute('data-ala');
-          const nombre = prompt("Ingresa el nombre de la habitación:");
-          if (!nombre) return;
-          const response = await fetch('/habitaciones', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ala_id, nombre })
-          });
-          if(response.ok){ alert("Habitación creada correctamente"); location.reload(); }
-          else { alert("Error al crear habitación"); }
+        btn.addEventListener('click', (e) => {
+          alaNueva = e.currentTarget.getAttribute('data-ala');
+          inputHab.value = '';
+          modalHab.classList.remove('hidden');
+          inputHab.focus();
         });
+      });
+      document.getElementById('habitacion-cancelar').addEventListener('click', cerrarModalHab);
+      document.getElementById('habitacion-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const nombre = inputHab.value.trim();
+        if (!nombre) return;
+        const response = await fetch('/habitaciones', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ala_id: alaNueva, nombre })
+        });
+        if (response.ok) { location.href = '/habitaciones?success=habitacion_creada'; }
+        else { cerrarModalHab(); mostrarAviso(await textoError(response, 'Error al crear habitación'), true); }
       });
 
       document.querySelectorAll('.cama-card').forEach(card => {
-        card.addEventListener('click', function () {
-          const id = this.getAttribute('data-id');
-          openModal(id);
+        const abrir = () => { camaActiva = card; openModal(card.getAttribute('data-id')); };
+        card.addEventListener('click', abrir);
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); }
         });
+      });
+      // Filtro de camas por estado (botones del menú lateral)
+      const botonesFiltro = document.querySelectorAll('.sidebar-btn[data-filter]');
+      function filtrarCamas(filtro) {
+        const todas = filtro === 'all';
+        document.querySelectorAll('.cama-card').forEach(card => {
+          card.classList.toggle('hidden', !todas && card.dataset.estado !== filtro);
+        });
+        document.querySelectorAll('.habitacion').forEach(hab => {
+          const hayVisibles = hab.querySelector('.cama-card:not(.hidden)') !== null;
+          hab.classList.toggle('hidden', !todas && !hayVisibles);
+        });
+        document.querySelectorAll('main section').forEach(sec => {
+          const hayVisibles = sec.querySelector('.habitacion:not(.hidden)') !== null;
+          sec.classList.toggle('hidden', !todas && !hayVisibles);
+        });
+        document.querySelectorAll('.add-cama-btn, .add-habitacion-btn').forEach(btn => {
+          btn.classList.toggle('hidden', !todas);
+        });
+        botonesFiltro.forEach(b => {
+          const activo = b.dataset.filter === filtro;
+          b.classList.toggle('ring-4', activo);
+          b.classList.toggle('ring-white', activo);
+          b.setAttribute('aria-pressed', activo ? 'true' : 'false');
+        });
+      }
+      botonesFiltro.forEach(btn => {
+        btn.addEventListener('click', () => {
+          filtrarCamas(btn.dataset.filter);
+          const cerrar = document.getElementById('close-sidebar');
+          if (cerrar) cerrar.click();
+        });
+      });
+      filtrarCamas('all');
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { closeModal(); cerrarModalHab(); cerrarModalAlta(); }
       });
 
       window.openModal = function (id) {
@@ -139,11 +269,18 @@ block contenido
         if (!cama || !cama.estado) return;
 
         document.getElementById('modal').classList.remove('hidden');
+        document.getElementById('modal-estado').focus();
         document.getElementById('modal-id').value = id;
         document.getElementById('modal-estado').value = cama.estado;
         document.getElementById('modal-sexo').value = cama.sexo || '';
         document.getElementById('modal-form').action = `/camas/${id}/edit`;
-        document.getElementById('delete-form').action = `/camas/${id}/delete`;
+        const formBorrar = document.getElementById('delete-form');
+        if (formBorrar) formBorrar.action = `/camas/${id}/delete`;
+        document.getElementById('alta-btn').classList.toggle('hidden', !(cama.estado === 'ocupada' && cama.paciente && window.rolUsuario === 'medico'));
+        const fichaLink = document.getElementById('ficha-link');
+        const internacionId = cama.paciente && cama.paciente.internacion_id;
+        fichaLink.classList.toggle('hidden', !internacionId);
+        if (internacionId) fichaLink.href = `/internaciones/${internacionId}`;
 
         if (cama.paciente) {
           document.getElementById('paciente-info').classList.remove('hidden');
@@ -153,15 +290,28 @@ block contenido
           document.getElementById('paciente-edad').textContent = cama.paciente.edad || '-';
           document.getElementById('paciente-sexo').textContent = cama.paciente.sexo || '-';
           document.getElementById('paciente-motivo').textContent = cama.paciente.motivo || '-';
+          document.getElementById('paciente-nn').classList.toggle('hidden', !cama.paciente.es_nn);
           document.getElementById('paciente-select').classList.add('hidden');
         } else {
           document.getElementById('paciente-info').classList.add('hidden');
           document.getElementById('paciente-select').classList.remove('hidden');
         }
+
+        // Enfermería solo puede liberar una cama que se estaba higienizando: nunca asigna pacientes
+        if (window.rolUsuario === 'enfermero') {
+          const selEstado = document.getElementById('modal-estado');
+          Array.from(selEstado.options).forEach(o => { o.hidden = o.disabled = o.value !== 'libre_higienizada'; });
+          selEstado.value = 'libre_higienizada';
+          document.getElementById('paciente-select').classList.add('hidden');
+          document.querySelectorAll('.edicion-cama').forEach(el => el.classList.toggle('hidden', cama.estado !== 'higienizando'));
+        }
       }
 
       window.closeModal = function () {
-        document.getElementById('modal').classList.add('hidden');
+        const modal = document.getElementById('modal');
+        if (modal.classList.contains('hidden')) return;
+        modal.classList.add('hidden');
+        if (camaActiva) camaActiva.focus();
       }
 
       document.getElementById('modal-paciente').addEventListener('change', function () {
@@ -176,6 +326,7 @@ block contenido
           document.getElementById('paciente-edad').textContent = paciente.fecha_nacimiento ? calcularEdadJs(paciente.fecha_nacimiento) : '-';
           document.getElementById('paciente-sexo').textContent = paciente.sexo || '-';
           document.getElementById('paciente-motivo').textContent = paciente.motivo_derivacion || 'Emergencia';
+          document.getElementById('paciente-nn').classList.add('hidden');
           document.getElementById('paciente-select').classList.add('hidden');
         }
       });

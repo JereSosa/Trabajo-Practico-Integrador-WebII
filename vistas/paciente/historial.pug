@@ -1,0 +1,126 @@
+extends ../layout
+
+block titulo
+  h1.text-3xl.font-bold.mb-6.text-white.mt-20 Mi historial
+
+mixin dato(etiqueta, valor)
+  div
+    dt.text-xs.uppercase.text-gray-400= etiqueta
+    dd.text-white.whitespace-pre-line= valor || '–'
+
+block contenido
+  a(href="/inicio" class="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded mb-6 inline-block") ← Volver al inicio
+
+  section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
+    h2.text-xl.font-bold.mb-4.text-blue-300 Internaciones
+    if internaciones.length
+      table.table-auto.w-full.text-sm.text-left.text-white.border
+        thead
+          tr.bg-gray-700
+            th.px-4.py-2 Ingreso
+            th.px-4.py-2 Egreso
+            th.px-4.py-2 Origen
+            th.px-4.py-2 Motivo
+            th.px-4.py-2 Ubicación
+            th.px-4.py-2 Internado por
+            th.px-4.py-2 Médicos que te atendieron
+            th.px-4.py-2 Estado
+        tbody
+          each i in internaciones
+            tr.border-t
+              td.px-4.py-2= formatearFecha(i.fecha_ingreso)
+              td.px-4.py-2= formatearFecha(i.fecha_egreso)
+              td.px-4.py-2= origenes[i.origen] || i.origen
+              td.px-4.py-2= i.motivo
+              td.px-4.py-2 #{i.ala} – #{i.habitacion}#{i.cama_id ? ' – Cama ' + i.cama_id : ''}
+              td.px-4.py-2= i.medico_ingreso ? 'Dr. ' + i.medico_ingreso : '–'
+              td.px-4.py-2= i.medicos.length ? i.medicos.map(m => 'Dr. ' + m.nombre + (m.especialidad ? ' (' + m.especialidad + ')' : '')).join(', ') : '–'
+              td.px-4.py-2
+                = estadosInternacion[i.estado] || i.estado
+                if i.estado === 'cancelada' && i.motivo_cancelacion
+                  span.block.text-xs.text-gray-300 Motivo: #{i.motivo_cancelacion}
+    else
+      p.text-gray-300 No tenés internaciones registradas.
+
+  section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
+    h2.text-xl.font-bold.mb-4.text-blue-300 Altas
+    if altas.length
+      .grid.gap-6(class="grid-cols-1 md:grid-cols-2")
+        each a in altas
+          article.border.border-gray-600.rounded.p-4
+            dl.grid.gap-3
+              +dato('Fecha de alta', formatearFecha(a.fecha_alta))
+              +dato('Tipo de alta', tiposAlta[a.tipo_alta] || a.tipo_alta)
+              +dato('Diagnóstico final', a.diagnostico_final)
+              +dato('Indicaciones', a.indicaciones)
+              +dato('Receta', a.receta)
+              +dato('Seguimiento', a.seguimiento)
+              +dato('Médico que dio el alta', 'Dr. ' + a.medico_alta + (a.medico_alta_especialidad ? ' (' + a.medico_alta_especialidad + ')' : ''))
+    else
+      p.text-gray-300 Todavía no tenés altas registradas.
+
+  section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
+    h2.text-xl.font-bold.mb-4.text-blue-300 Derivaciones
+    if derivaciones.length
+      table.table-auto.w-full.text-sm.text-left.text-white.border
+        thead
+          tr.bg-gray-700
+            th.px-4.py-2 Fecha
+            th.px-4.py-2 Derivado por
+            th.px-4.py-2 Especialidad
+            th.px-4.py-2 Motivo
+        tbody
+          each d in derivaciones
+            tr.border-t
+              td.px-4.py-2= formatearFecha(d.creado_en)
+              td.px-4.py-2= d.medico ? 'Dr. ' + d.medico : '–'
+              td.px-4.py-2= d.especialidad_derivacion || '–'
+              td.px-4.py-2= d.motivo_derivacion
+    else
+      p.text-gray-300 No tenés derivaciones registradas.
+
+  section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
+    h2.text-xl.font-bold.mb-4.text-blue-300 Turnos atendidos
+    if turnosAtendidos.length
+      table.table-auto.w-full.text-sm.text-left.text-white.border
+        thead
+          tr.bg-gray-700
+            th.px-4.py-2 Fecha
+            th.px-4.py-2 Especialidad
+            th.px-4.py-2 Motivo
+            th.px-4.py-2 Atendido por
+        tbody
+          each t in turnosAtendidos
+            tr.border-t
+              td.px-4.py-2= formatearFecha(t.atendido_en || t.fecha_turno)
+              td.px-4.py-2= t.especialidad || '–'
+              td.px-4.py-2= t.motivo_turno
+              td.px-4.py-2 Dr. #{t.medico}#{t.medico_especialidad ? ' (' + t.medico_especialidad + ')' : ''}
+    else
+      p.text-gray-300 Todavía no te atendieron en ningún turno.
+
+  section.bg-gray-800.rounded-xl.p-6.shadow-lg
+    h2.text-xl.font-bold.mb-4.text-blue-300 Estudios
+    if estudios.length
+      table.table-auto.w-full.text-sm.text-left.text-white.border
+        thead
+          tr.bg-gray-700
+            th.px-4.py-2 Tipo
+            th.px-4.py-2 Descripción
+            th.px-4.py-2 Estado
+            th.px-4.py-2 Resultado
+            th.px-4.py-2 Solicitado por
+            th.px-4.py-2 Solicitado
+            th.px-4.py-2 Realizado
+        tbody
+          each e in estudios
+            tr.border-t
+              td.px-4.py-2= tiposEstudio[e.tipo] || e.tipo
+              td.px-4.py-2.whitespace-pre-line= e.descripcion
+              td.px-4.py-2= estadosEstudio[e.estado] || e.estado
+              td.px-4.py-2.whitespace-pre-line= e.resultado || '–'
+              td.px-4.py-2 Dr. #{e.medico}#{e.medico_especialidad ? ' (' + e.medico_especialidad + ')' : ''}
+              td.px-4.py-2= formatearFecha(e.solicitado_en)
+              td.px-4.py-2= e.realizado_en ? formatearFecha(e.realizado_en) : '–'
+    else
+      p.text-gray-300 Todavía no tenés estudios registrados.

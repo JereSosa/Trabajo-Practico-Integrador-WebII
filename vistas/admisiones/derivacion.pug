@@ -64,7 +64,9 @@ block contenido
           alert('Derivación registrada correctamente');
           form.reset();
         } else {
-          alert('Error al registrar la derivación');
+          let texto = 'Error al registrar la derivación';
+          try { texto = (await response.json()).error || texto; } catch (_) {}
+          alert(texto);
         }
       });
     });

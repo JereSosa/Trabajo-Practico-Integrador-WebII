@@ -1,0 +1,9 @@
+extends layout
+
+block contenido
+  main.min-h-screen.flex.items-center.justify-center.px-6
+    div(class="bg-white text-gray-900 rounded-2xl shadow-2xl max-w-md w-full p-8 text-center" role="alert")
+      p.text-6xl.font-extrabold.text-blue-900 #{codigo}
+      h1.text-2xl.font-bold.mt-2.mb-3 #{titulo}
+      p.text-gray-600.mb-6 #{mensaje}
+      a(href="/inicio" class="inline-block bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-2 rounded") Volver al inicio
