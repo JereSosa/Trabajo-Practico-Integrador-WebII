@@ -1,5 +1,7 @@
 // Lógica del alta de internación. Recibe un client dentro de una transacción abierta por el llamador.
 
+const { liberarCama } = require('./camas');
+
 const TIPOS_ALTA = ['medica', 'voluntaria', 'derivacion_externa', 'fallecimiento'];
 
 // Da de alta al paciente de una cama. Devuelve { error } si no corresponde, o los ids creados.
@@ -52,13 +54,7 @@ async function darDeAlta(client, { camaId, medicoId, tipoAlta, diagnostico, indi
   );
 
   // La cama pasa a higienización; conserva el sexo solo si otra cama de la habitación sigue ocupada
-  await client.query(`
-    UPDATE camas SET estado = 'higienizando', paciente_id = NULL,
-      sexo = CASE WHEN EXISTS (
-        SELECT 1 FROM camas WHERE habitacion_id = $2 AND id <> $1 AND (paciente_id IS NOT NULL OR estado = 'ocupada')
-      ) THEN sexo ELSE NULL END
-    WHERE id = $1
-  `, [camaId, habitacionId]);
+  await liberarCama(client, camaId, habitacionId, 'higienizando');
 
   return { historialId: historial.rows[0].id, internacionId, pacienteId };
 }

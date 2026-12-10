@@ -2,6 +2,7 @@ const express = require('express');
 const pool = require('../configuracion/conexionBD');
 const { soloDoctor } = require('../middlewares/auth');
 const { darDeAlta } = require('../servicios/altas');
+const servicioCamas = require('../servicios/camas');
 
 const router = express.Router();
 
@@ -179,19 +180,10 @@ router.post('/camas/:id/edit', soloDoctor, async (req, res) => {
   try {
     // Todo el cambio (cama + internación) ocurre en una transacción con la cama bloqueada
     const error = await pool.enTransaccion(async (client) => {
-      const { rows } = await client.query(`
-        SELECT c.habitacion_id, c.paciente_id, a.nombre AS ala
-        FROM camas c
-        JOIN habitaciones h ON h.id = c.habitacion_id
-        JOIN alas a ON a.id = h.ala_id
-        WHERE c.id = $1
-        FOR UPDATE OF c
-      `, [id]);
+      const cama = await servicioCamas.bloquearCama(client, id);
+      if (!cama) return 'cama_inexistente';
 
-      if (!rows[0]) return 'cama_inexistente';
-
-      const { habitacion_id, ala, paciente_id: ocupanteActual } = rows[0];
-      const esEmergencia = ala.toLowerCase().includes('emergencia');
+      const { habitacion_id, paciente_id: ocupanteActual } = cama;
       const liberar = estado === 'libre_higienizada' || estado === 'higienizando';
 
       // Una internación activa no se cierra liberando la cama: se da de alta (o se cancela)
@@ -207,38 +199,17 @@ router.post('/camas/:id/edit', soloDoctor, async (req, res) => {
         return 'Seleccione un paciente para ocupar la cama.';
       }
 
-      if (!liberar && pacienteNuevo) {
-        if (ocupanteActual && ocupanteActual !== pacienteNuevo) return 'cama_ocupada';
-        const otra = await client.query(
-          'SELECT 1 FROM camas WHERE paciente_id = $1 AND id != $2',
-          [pacienteNuevo, id]
-        );
-        if (otra.rowCount) return 'paciente_ya_internado';
-      }
-
-      // Otras camas de la habitación: sexo asignado y si hay alguien ocupándolas
-      const otras = await client.query(
-        'SELECT sexo, estado, paciente_id FROM camas WHERE habitacion_id = $1 AND id != $2',
-        [habitacion_id, id]
-      );
-      const hayOtrosOcupados = otras.rows.some(c => c.paciente_id || c.estado === 'ocupada');
-
       let sexoFinal = sexo || null;
       let pacienteFinal = null;
 
       if (!liberar) {
         pacienteFinal = pacienteNuevo || ocupanteActual;
+        // Reglas comunes de asignación (ocupante, paciente ya internado, sexo de la habitación)
+        const verificacion = await servicioCamas.verificarCamaAsignable(client, id, pacienteFinal, { exigirLibre: false });
+        if (verificacion.error) return verificacion.error;
         // Con paciente asignado se usa su sexo real, no el que manda el cliente
-        if (pacienteFinal) {
-          const p = await client.query('SELECT sexo FROM pacientes WHERE id = $1', [pacienteFinal]);
-          if (!p.rowCount) return 'paciente_inexistente';
-          sexoFinal = p.rows[0].sexo || sexoFinal;
-        }
-        const sexosOtros = new Set(otras.rows.map(c => c.sexo).filter(s => s));
-        if (!esEmergencia && sexoFinal && sexosOtros.size && !sexosOtros.has(sexoFinal)) {
-          return 'sexo_mixto';
-        }
-      } else if (!hayOtrosOcupados) {
+        sexoFinal = verificacion.sexo || sexoFinal;
+      } else if (!(await servicioCamas.ocupacionHabitacion(client, habitacion_id, id)).hayOcupados) {
         // Sin ocupantes, una cama libre no debe fijar el sexo de la habitación
         sexoFinal = null;
       }
