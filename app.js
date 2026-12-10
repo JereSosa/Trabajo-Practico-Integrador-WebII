@@ -4,6 +4,7 @@ const bcrypt = require("bcryptjs");
 const session = require("express-session");
 const pool = require("./configuracion/conexionBD");
 const PgSessionStore = require("./configuracion/sesionStore");
+const { soloDoctor, soloPaciente } = require("./middlewares/auth");
 require("dotenv").config();
 
 const app = express();
@@ -60,17 +61,6 @@ function iniciarSesion(req, res, usuario, destino) {
     });
   });
 }
-
-// Control de acceso por rol (redirige en GET, 403 en el resto de métodos)
-function requiereRol(rol) {
-  return (req, res, next) => {
-    if (req.session.usuario && req.session.usuario.rol === rol) return next();
-    if (req.method === 'GET') return res.redirect('/inicio?error=acceso_denegado');
-    res.status(403).send('Acceso denegado');
-  };
-}
-const soloDoctor = requiereRol('doctor');
-const soloPaciente = requiereRol('paciente');
 
 // Ruta raíz
 app.get("/", (req, res) => res.redirect("/inicio"));
