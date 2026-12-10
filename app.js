@@ -339,19 +339,22 @@ app.post("/admisiones", soloDoctor, async (req, res) => {
   } = req.body;
 
   try {
-    const result = await pool.query(`
-      INSERT INTO pacientes (nombre, direccion, telefono, contacto_emergencia, fecha_nacimiento, obra_social, sexo, dni, tipo_sangre)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-      RETURNING id
-    `, [nombre, direccion, telefono, contacto_emergencia, fecha_nacimiento, obra_social, sexo, dni, tipo_sangre]);
+    // Paciente y derivación se guardan juntos o no se guarda nada
+    await pool.enTransaccion(async (client) => {
+      const result = await client.query(`
+        INSERT INTO pacientes (nombre, direccion, telefono, contacto_emergencia, fecha_nacimiento, obra_social, sexo, dni, tipo_sangre)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+        RETURNING id
+      `, [nombre, direccion, telefono, contacto_emergencia, fecha_nacimiento, obra_social, sexo, dni, tipo_sangre]);
 
-    const pacienteId = result.rows[0].id;
+      const pacienteId = result.rows[0].id;
 
-    //Guardar el motivo como derivación genérica
-    await pool.query(`
-      INSERT INTO derivaciones (paciente_id, motivo_derivacion, creado_en)
-      VALUES ($1, $2, NOW())
-    `, [pacienteId, motivo]);
+      //Guardar el motivo como derivación genérica
+      await client.query(`
+        INSERT INTO derivaciones (paciente_id, motivo_derivacion, creado_en)
+        VALUES ($1, $2, NOW())
+      `, [pacienteId, motivo]);
+    });
 
     res.redirect("/inicio?success=admitido");
   } catch (error) {
@@ -690,45 +693,91 @@ app.post("/camas", soloDoctor, async (req, res) => {
 app.post('/camas/:id/edit', soloDoctor, async (req, res) => {
   const { id } = req.params;
   const { estado, sexo, paciente_id } = req.body;
+  const pacienteNuevo = paciente_id ? Number(paciente_id) : null;
 
   try {
-    const { rows } = await pool.query(`
-      SELECT h.id AS habitacion_id, a.nombre AS ala
-      FROM camas c
-      JOIN habitaciones h ON h.id = c.habitacion_id
-      JOIN alas a ON a.id = h.ala_id
-      WHERE c.id = $1
-    `, [id]);
+    // Todo el cambio (cama + internación) ocurre en una transacción con la cama bloqueada
+    const error = await pool.enTransaccion(async (client) => {
+      const { rows } = await client.query(`
+        SELECT c.habitacion_id, c.paciente_id, a.nombre AS ala
+        FROM camas c
+        JOIN habitaciones h ON h.id = c.habitacion_id
+        JOIN alas a ON a.id = h.ala_id
+        WHERE c.id = $1
+        FOR UPDATE OF c
+      `, [id]);
 
-    const habitacion_id = rows[0].habitacion_id;
-    const alaNombre = rows[0].ala;
+      if (!rows[0]) return 'cama_inexistente';
 
-    const camas = await pool.query(`
-      SELECT sexo FROM camas WHERE habitacion_id = $1 AND id != $2 AND sexo IS NOT NULL
-    `, [habitacion_id, id]);
+      const { habitacion_id, ala, paciente_id: ocupanteActual } = rows[0];
+      const esEmergencia = ala.toLowerCase().includes('emergencia');
+      const liberar = estado === 'libre_higienizada' || estado === 'higienizando';
 
-    const sexos = camas.rows.map(c => c.sexo);
-    const sexoUnico = new Set(sexos);
-    const esEmergencia = alaNombre.toLowerCase().includes("emergencia");
+      if (!liberar && pacienteNuevo) {
+        if (ocupanteActual && ocupanteActual !== pacienteNuevo) return 'cama_ocupada';
+        const otra = await client.query(
+          'SELECT 1 FROM camas WHERE paciente_id = $1 AND id != $2',
+          [pacienteNuevo, id]
+        );
+        if (otra.rowCount) return 'paciente_ya_internado';
+      }
 
-    if (!esEmergencia && sexo && sexoUnico.size && !sexoUnico.has(sexo)) {
-      return res.redirect(req.get('Referer') + '?error=sexo_mixto');
-    }
-
-    // ✅ Solo liberar paciente si se marca como libre
-    if (estado === 'libre_higienizada') {
-      await pool.query(
-        `UPDATE camas SET estado = $1, sexo = $2, paciente_id = NULL WHERE id = $3`,
-        [estado, sexo || null, id]
+      // Otras camas de la habitación: sexo asignado y si hay alguien ocupándolas
+      const otras = await client.query(
+        'SELECT sexo, estado, paciente_id FROM camas WHERE habitacion_id = $1 AND id != $2',
+        [habitacion_id, id]
       );
-    } else {
-      await pool.query(
-        `UPDATE camas SET estado = $1, sexo = $2, paciente_id = COALESCE($3, paciente_id) WHERE id = $4`,
-        [estado, sexo || null, paciente_id || null, id]
-      );
-    }
+      const hayOtrosOcupados = otras.rows.some(c => c.paciente_id || c.estado === 'ocupada');
 
-    res.redirect('/habitaciones');
+      let sexoFinal = sexo || null;
+      let pacienteFinal = null;
+
+      if (!liberar) {
+        pacienteFinal = pacienteNuevo || ocupanteActual;
+        // Con paciente asignado se usa su sexo real, no el que manda el cliente
+        if (pacienteFinal) {
+          const p = await client.query('SELECT sexo FROM pacientes WHERE id = $1', [pacienteFinal]);
+          if (!p.rowCount) return 'paciente_inexistente';
+          sexoFinal = p.rows[0].sexo || sexoFinal;
+        }
+        const sexosOtros = new Set(otras.rows.map(c => c.sexo).filter(s => s));
+        if (!esEmergencia && sexoFinal && sexosOtros.size && !sexosOtros.has(sexoFinal)) {
+          return 'sexo_mixto';
+        }
+      } else if (!hayOtrosOcupados) {
+        // Sin ocupantes, una cama libre no debe fijar el sexo de la habitación
+        sexoFinal = null;
+      }
+
+      await client.query(
+        'UPDATE camas SET estado = $1, sexo = $2, paciente_id = $3 WHERE id = $4',
+        [estado, sexoFinal, pacienteFinal, id]
+      );
+
+      // Historial de estadías en internaciones
+      if (liberar && ocupanteActual) {
+        await client.query(
+          'UPDATE internaciones SET fecha_egreso = NOW() WHERE paciente_id = $1 AND fecha_egreso IS NULL',
+          [ocupanteActual]
+        );
+      } else if (pacienteFinal && pacienteFinal !== ocupanteActual) {
+        // Cierra estadías abiertas que hayan quedado de una internación anterior
+        await client.query(
+          'UPDATE internaciones SET fecha_egreso = NOW() WHERE paciente_id = $1 AND fecha_egreso IS NULL',
+          [pacienteFinal]
+        );
+        await client.query(`
+          INSERT INTO internaciones (paciente_id, habitacion_id, motivo)
+          VALUES ($1, $2, COALESCE(
+            (SELECT motivo_derivacion FROM derivaciones WHERE paciente_id = $1 ORDER BY creado_en DESC LIMIT 1),
+            'Sin especificar'))
+        `, [pacienteFinal, habitacion_id]);
+      }
+
+      return null;
+    });
+
+    res.redirect(error ? '/habitaciones?error=' + error : '/habitaciones');
   } catch (err) {
     console.error("Error al editar cama:", err);
     res.redirect('/habitaciones?error=fallo_edit');
@@ -803,43 +852,49 @@ app.post("/alas/:id/delete", soloDoctor, async (req, res) => {
 
 //Emergencias
 app.get('/emergencia', (req, res) => {
-  res.render('admisiones/emergencia');
+  res.render('admisiones/emergencia', { error: req.query.error });
 });
 
 // Procesar formulario de emergencia
 app.post('/emergencia/asignar', async (req, res) => {
   const { motivo, sexo } = req.body;
+  const SIN_CAMAS = '/emergencia?error=No hay camas de emergencia disponibles';
+
+  if (sexo !== 'M' && sexo !== 'F') return res.redirect('/emergencia?error=Sexo inválido');
 
   try {
-    // Buscar cama libre e higienizada en Emergencias del mismo sexo (o sin sexo asignado)
-    const result = await pool.query(`
-      SELECT camas.id
-      FROM camas
-      JOIN habitaciones ON habitaciones.id = camas.habitacion_id
-      JOIN alas ON alas.id = habitaciones.ala_id
-      WHERE alas.nombre ILIKE 'Emergencias'
-        AND camas.estado = 'libre_higienizada'
-        AND (camas.sexo IS NULL OR camas.sexo = $1)
-      LIMIT 1
-    `, [sexo]);
+    // Selección, registro y ocupación de la cama en una sola transacción
+    const camaId = await pool.enTransaccion(async (client) => {
+      // Cama libre e higienizada en Emergencias del mismo sexo (o sin sexo asignado).
+      // FOR UPDATE SKIP LOCKED evita que dos pedidos simultáneos tomen la misma cama.
+      const result = await client.query(`
+        SELECT camas.id
+        FROM camas
+        JOIN habitaciones ON habitaciones.id = camas.habitacion_id
+        JOIN alas ON alas.id = habitaciones.ala_id
+        WHERE alas.nombre ILIKE 'Emergencias'
+          AND camas.estado = 'libre_higienizada'
+          AND (camas.sexo IS NULL OR camas.sexo = $1)
+        ORDER BY camas.id
+        LIMIT 1
+        FOR UPDATE OF camas SKIP LOCKED
+      `, [sexo]);
 
-    // Si no hay cama disponible, mostrar mensaje
-    if (result.rows.length === 0) {
-      return res.send('No hay camas de emergencia disponibles.');
-    }
+      if (result.rows.length === 0) return null;
+      const id = result.rows[0].id;
 
-    const camaId = result.rows[0].id;
+      await client.query(
+        'INSERT INTO emergencias (motivo, sexo, cama_id) VALUES ($1, $2, $3)',
+        [motivo, sexo, id]
+      );
+      await client.query(
+        "UPDATE camas SET estado = 'ocupada', sexo = $1 WHERE id = $2",
+        [sexo, id]
+      );
+      return id;
+    });
 
-    // Registrar emergencia
-    await pool.query(`
-      INSERT INTO emergencias (motivo, sexo, cama_id)
-      VALUES ($1, $2, $3)
-    `, [motivo, sexo, camaId]);
-
-    // Actualizar estado de la cama
-    await pool.query(`
-      UPDATE camas SET estado = 'ocupada', sexo = $1 WHERE id = $2
-    `, [sexo, camaId]);
+    if (!camaId) return res.redirect(SIN_CAMAS);
 
     res.redirect('/habitaciones?emergencia_ok=1');
   } catch (err) {

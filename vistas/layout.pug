@@ -56,6 +56,18 @@ html(lang="es")
         else if error == 'sexo_mixto'
           div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
             | No se puede asignar sexo diferente en una habitación común.
+        else if error == 'cama_ocupada'
+          div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+            | La cama ya está ocupada por otro paciente. Libérela primero.
+        else if error == 'paciente_ya_internado'
+          div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+            | El paciente ya está internado en otra cama.
+        else if error == 'cama_inexistente'
+          div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+            | La cama no existe.
+        else if error == 'paciente_inexistente'
+          div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+            | El paciente no existe.
         else if error
           div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
             | #{error}
