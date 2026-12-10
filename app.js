@@ -3,6 +3,7 @@ const path = require("path");
 const bcrypt = require("bcryptjs");
 const session = require("express-session");
 const pool = require("./configuracion/conexionBD");
+const PgSessionStore = require("./configuracion/sesionStore");
 require("dotenv").config();
 
 const app = express();
@@ -20,11 +21,20 @@ app.locals.jsonSeguro = (v) => JSON.stringify(v)
   .replace(/\u2028/g, '\\u2028')
   .replace(/\u2029/g, '\\u2029');
 
-// Configuración de sesión
+// Configuración de sesión (guardada en PostgreSQL para que funcione en Vercel)
+const enVercel = Boolean(process.env.VERCEL);
+app.set('trust proxy', 1);
 app.use(session({
+  store: new PgSessionStore(pool),
   secret: 'clave_super_segura',
   resave: false,
-  saveUninitialized: true,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: enVercel,
+    maxAge: 1000 * 60 * 60 * 8
+  }
 }));
 
 // Usuario de la sesión disponible en todas las vistas
@@ -32,6 +42,24 @@ app.use((req, res, next) => {
   res.locals.usuario = req.session.usuario || null;
   next();
 });
+
+// Inicia sesión regenerando el id (evita fijación de sesión) y redirige al guardar
+function iniciarSesion(req, res, usuario, destino) {
+  req.session.regenerate((err) => {
+    if (err) {
+      console.error("Error al regenerar sesión:", err);
+      return res.redirect('/inicio?error=error');
+    }
+    req.session.usuario = usuario;
+    req.session.save((err2) => {
+      if (err2) {
+        console.error("Error al guardar sesión:", err2);
+        return res.redirect('/inicio?error=error');
+      }
+      res.redirect(destino);
+    });
+  });
+}
 
 // Control de acceso por rol (redirige en GET, 403 en el resto de métodos)
 function requiereRol(rol) {
@@ -113,13 +141,11 @@ app.post('/registro-staff', async (req, res) => {
       [nombre, usuario, email, hash, especialidad]
     );
 
-    req.session.usuario = {
+    iniciarSesion(req, res, {
       id: nuevoMedico.rows[0].id,
       nombre,
       rol: 'doctor'
-    };
-
-    res.redirect('/inicio?success=staff');
+    }, '/inicio?success=staff');
   } catch (err) {
     console.error("Error en registro staff:", err);
     return res.redirect('/inicio?error=usuario_existente');
@@ -142,13 +168,11 @@ app.post('/login/staff', async (req, res) => {
     const valido = await bcrypt.compare(password, medico.password);
     if (!valido) return res.redirect('/inicio?error=error');
 
-    req.session.usuario = {
+    iniciarSesion(req, res, {
       id: medico.id,
       nombre: medico.nombre,
       rol: 'doctor'
-    };
-
-    res.redirect('/inicio');
+    }, '/inicio');
   } catch (err) {
     console.error("Error en login staff:", err);
     res.redirect('/inicio?error=error');
@@ -167,13 +191,11 @@ app.post('/login/paciente', async (req, res) => {
     const valido = await bcrypt.compare(password, paciente.password);
     if (!valido) return res.redirect('/inicio?error=error');
 
-    req.session.usuario = {
+    iniciarSesion(req, res, {
       id: paciente.id,
       nombre: paciente.nombre,
       rol: 'paciente'
-    };
-
-    res.redirect('/turno');
+    }, '/turno');
   } catch (err) {
     console.error('Error en login paciente:', err);
     res.redirect('/inicio?error=error');
@@ -926,13 +948,6 @@ app.get("/api/pacientes-con-turno", soloDoctor, async (req, res) => {
   }
 });
 
-//INIcio del servidor
-const PUERTO = process.env.PUERTO || 3000;
-
-app.listen(PUERTO, () => {
-  console.log(`Servidor corriendo en http://localhost:${PUERTO}`);
-});
-
 // Test de conexión a la base de datos
 app.get("/test-db", soloDoctor, async (req, res) => {
   try {
@@ -943,3 +958,14 @@ app.get("/test-db", soloDoctor, async (req, res) => {
     res.status(500).send("Error en la conexión a la base de datos");
   }
 });
+
+//INIcio del servidor (solo en ejecución local; en Vercel se exporta la app)
+const PUERTO = process.env.PUERTO || 3000;
+
+if (require.main === module) {
+  app.listen(PUERTO, () => {
+    console.log(`Servidor corriendo en http://localhost:${PUERTO}`);
+  });
+}
+
+module.exports = app;

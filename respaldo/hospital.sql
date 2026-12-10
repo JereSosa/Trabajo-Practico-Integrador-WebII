@@ -377,6 +377,20 @@ CREATE TABLE public.turnos (
 ALTER TABLE public.turnos OWNER TO postgres;
 
 --
+-- Name: sesiones; Type: TABLE; Schema: public
+-- Sesiones de express-session (la app también la crea sola si no existe)
+--
+
+CREATE TABLE IF NOT EXISTS public.sesiones (
+    sid character varying NOT NULL PRIMARY KEY,
+    sess json NOT NULL,
+    expira timestamp with time zone NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS sesiones_expira_idx ON public.sesiones (expira);
+
+
+--
 -- TOC entry 219 (class 1259 OID 16926)
 -- Name: turnos_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
