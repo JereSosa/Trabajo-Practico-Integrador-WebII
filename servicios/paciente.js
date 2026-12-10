@@ -44,7 +44,7 @@ async function obtenerPerfil(client, pacienteId) {
 // Todo lo que el paciente puede ver de su historia: internaciones (con sus médicos), altas, estudios, derivaciones y turnos atendidos
 async function obtenerHistorial(client, pacienteId) {
   const internaciones = await client.query(
-    `SELECT i.id, i.fecha_ingreso, i.fecha_egreso, i.origen, i.motivo, i.estado, i.cama_id,
+    `SELECT i.id, i.fecha_ingreso, i.fecha_egreso, i.origen, i.motivo, i.estado, i.cama_id, i.motivo_cancelacion,
             h.nombre AS habitacion, a.nombre AS ala, m.nombre AS medico_ingreso
      FROM internaciones i
      JOIN habitaciones h ON h.id = i.habitacion_id

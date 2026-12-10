@@ -223,7 +223,7 @@ router.post('/camas/:id/edit', soloDoctor, async (req, res) => {
       if (pacienteFinal && pacienteFinal !== ocupanteActual) {
         // Cancela estadías abiertas que hayan quedado de una internación anterior
         await client.query(
-          "UPDATE internaciones SET fecha_egreso = NOW(), estado = 'cancelada' WHERE paciente_id = $1 AND estado = 'activa'",
+          "UPDATE internaciones SET fecha_egreso = NOW(), estado = 'cancelada', motivo_cancelacion = 'Cerrada automaticamente' WHERE paciente_id = $1 AND estado = 'activa'",
           [pacienteFinal]
         );
         const derivacion = await client.query(

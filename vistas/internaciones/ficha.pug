@@ -16,9 +16,46 @@ block contenido
     a(href="/habitaciones" class="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded inline-block") ← Volver a habitaciones
     if f.historial_id
       a(href=`/historial/${f.historial_id}` class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded inline-block") Ver alta en el historial
+    if activa
+      button#cancelar-abrir(type="button" aria-haspopup="dialog" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded") Cancelar internación
 
   if !activa
     p.bg-yellow-600.text-white.font-semibold.rounded.p-3.mb-6 Esta internación está cerrada (#{estados[f.estado] || f.estado}): la ficha es de solo lectura.
+    if f.estado === 'cancelada'
+      p.bg-red-900.text-white.rounded.p-3.mb-6
+        strong Motivo de la cancelación:
+        |  #{f.motivo_cancelacion}
+        if f.cancelada_por_nombre
+          |  (cancelada por Dr. #{f.cancelada_por_nombre})
+
+  if activa
+    //- Modal de cancelación
+    div#cancelar-modal.hidden.fixed.inset-0.bg-black.bg-opacity-50.flex.items-center.justify-center.z-50
+      div(style="width: 90%;" class="bg-white text-gray-900 rounded-xl shadow-xl max-w-md p-6 relative" role="dialog" aria-modal="true" aria-labelledby="cancelar-titulo")
+        h2#cancelar-titulo.text-xl.font-bold.mb-1 Cancelar internación
+        p.text-sm.text-gray-600.mb-4 Para errores de carga o si el paciente se arrepiente. Si ya tiene evaluaciones o indicaciones, corresponde dar de alta.
+        form(method="POST" action=`/internaciones/${f.id}/cancelar`)
+          label.text-sm.font-semibold(for="cancelar-motivo") Motivo de la cancelación
+          textarea#cancelar-motivo(name="motivo_cancelacion" required rows="3" maxlength="2000" class="w-full border rounded px-2 py-1 mb-3 text-black")
+          if f.cama_id
+            label.text-sm.flex.items-center.gap-2.mb-4
+              input(type="checkbox" name="cama_sin_uso")
+              | La cama no llegó a usarse (queda libre e higienizada)
+          div.flex.justify-between
+            button(type="submit" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded") Confirmar cancelación
+            button#cancelar-cerrar(type="button" class="text-gray-600 hover:underline") Volver
+    script.
+      document.addEventListener('DOMContentLoaded', function () {
+        const modal = document.getElementById('cancelar-modal');
+        const abrir = document.getElementById('cancelar-abrir');
+        const cerrar = function () { modal.classList.add('hidden'); abrir.focus(); };
+        abrir.addEventListener('click', function () {
+          modal.classList.remove('hidden');
+          document.getElementById('cancelar-motivo').focus();
+        });
+        document.getElementById('cancelar-cerrar').addEventListener('click', cerrar);
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.classList.contains('hidden')) cerrar(); });
+      });
 
   .grid.gap-6.mb-6(class="grid-cols-1 md:grid-cols-2")
     section.bg-gray-800.rounded-xl.p-6.shadow-lg

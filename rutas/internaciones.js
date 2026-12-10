@@ -154,6 +154,25 @@ router.post('/internaciones/:id/medicaciones', soloDoctor, async (req, res, next
   }
 });
 
+// Cancelación de la internación (error de admisión o paciente arrepentido)
+router.post('/internaciones/:id/cancelar', soloDoctor, async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return next();
+
+  try {
+    const resultado = await pool.enTransaccion(client => internaciones.cancelarInternacion(client, {
+      internacionId: id,
+      medicoId: req.session.usuario.id,
+      motivo: req.body.motivo_cancelacion,
+      camaSinUso: req.body.cama_sin_uso === 'on'
+    }));
+    if (resultado.error) return volver(res, id, 'error', resultado.error);
+    volver(res, id, 'success', 'cancelada');
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Acciones sobre un estudio o una medicación existente: vuelven a la ficha de su internación
 function accionSobre(exito, ejecutar) {
   return async (req, res, next) => {

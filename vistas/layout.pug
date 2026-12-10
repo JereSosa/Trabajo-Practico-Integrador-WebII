@@ -73,6 +73,9 @@ html(lang="es")
       else if success == 'admitido'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Paciente admitido: la internación quedó registrada y la cama ocupada.
+      else if success == 'cancelada'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Internación cancelada. La cama quedó liberada.
       else if success == 'turno'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Turno solicitado con éxito.

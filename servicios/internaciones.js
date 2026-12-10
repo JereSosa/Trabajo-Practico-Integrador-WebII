@@ -1,6 +1,8 @@
 // Lógica de la ficha de internación: datos del ingreso y antecedentes del paciente.
 // Las funciones reciben un `client` (o el pool) para poder usarse dentro de una transacción.
 
+const { liberarCama } = require('./camas');
+
 const MAX_TEXTO = 2000;
 
 const CAMPOS_ANTECEDENTES = [
@@ -20,12 +22,14 @@ async function obtenerFicha(client, internacionId) {
            mi.nombre AS medico_ingreso,
            i.derivacion_id, d.motivo_derivacion, md.nombre AS medico_derivante,
            md.especialidad AS medico_derivante_especialidad,
-           hc.id AS historial_id
+           hc.id AS historial_id,
+           i.motivo_cancelacion, mc.nombre AS cancelada_por_nombre
     FROM internaciones i
     JOIN pacientes p ON p.id = i.paciente_id
     JOIN habitaciones h ON h.id = i.habitacion_id
     JOIN alas a ON a.id = h.ala_id
     LEFT JOIN medicos mi ON mi.id = i.medico_ingreso_id
+    LEFT JOIN medicos mc ON mc.id = i.cancelada_por
     LEFT JOIN derivaciones d ON d.id = i.derivacion_id
     LEFT JOIN medicos md ON md.id = d.medico_id
     LEFT JOIN historial_clinico hc ON hc.internacion_id = i.id
@@ -206,8 +210,52 @@ async function listarEvaluacionesMedicas(client, internacionId) {
   return rows;
 }
 
+// Cancela una internación activa (error de carga o paciente arrepentido). Si ya tiene evaluaciones,
+// estudios o medicación corresponde el alta. Libera la cama: libre_higienizada si no llegó a usarse,
+// higienizando en otro caso. Devuelve { error } o { ok, camaId }
+async function cancelarInternacion(client, { internacionId, medicoId, motivo, camaSinUso }) {
+  const motivoFinal = texto(motivo);
+  if (!motivoFinal) return { error: 'El motivo de la cancelación es obligatorio.' };
+  if (motivoFinal.length > MAX_TEXTO) return { error: `El motivo es demasiado largo (máximo ${MAX_TEXTO} caracteres).` };
+
+  const previa = await client.query('SELECT paciente_id FROM internaciones WHERE id = $1', [internacionId]);
+  if (!previa.rowCount) return { error: 'La internación no existe.' };
+
+  // Primero la cama y después la internación, el mismo orden que el alta, para no cruzar bloqueos
+  const cama = await client.query(
+    'SELECT id, habitacion_id FROM camas WHERE paciente_id = $1 FOR UPDATE',
+    [previa.rows[0].paciente_id]
+  );
+  const { rows } = await client.query('SELECT estado FROM internaciones WHERE id = $1 FOR UPDATE', [internacionId]);
+  if (rows[0].estado !== 'activa') return { error: 'Solo se puede cancelar una internación activa.' };
+
+  const registros = await client.query(`
+    SELECT (EXISTS (SELECT 1 FROM evaluaciones_medicas WHERE internacion_id = $1)
+         OR EXISTS (SELECT 1 FROM evaluaciones_enfermeria WHERE internacion_id = $1)
+         OR EXISTS (SELECT 1 FROM estudios WHERE internacion_id = $1)
+         OR EXISTS (SELECT 1 FROM medicaciones WHERE internacion_id = $1)) AS tiene
+  `, [internacionId]);
+  if (registros.rows[0].tiene) {
+    return { error: 'La internación ya tiene evaluaciones, estudios o medicación registrados: corresponde "Dar de alta".' };
+  }
+
+  await client.query(`
+    UPDATE internaciones SET estado = 'cancelada', fecha_egreso = now(), motivo_cancelacion = $2, cancelada_por = $3
+    WHERE id = $1
+  `, [internacionId, motivoFinal, medicoId]);
+  await client.query(
+    "UPDATE emergencias SET estado = 'cerrada', cerrada_en = now() WHERE internacion_id = $1 AND estado = 'activa'",
+    [internacionId]
+  );
+
+  if (!cama.rowCount) return { ok: true, camaId: null };
+  const { id: camaId, habitacion_id: habitacionId } = cama.rows[0];
+  await liberarCama(client, camaId, habitacionId, camaSinUso ? 'libre_higienizada' : 'higienizando');
+  return { ok: true, camaId };
+}
+
 module.exports = {
-  MAX_TEXTO, texto, obtenerFicha, internacionActiva, validarAntecedentes, guardarAntecedentes,
+  cancelarInternacion, MAX_TEXTO, texto, obtenerFicha, internacionActiva, validarAntecedentes, guardarAntecedentes,
   validarEvaluacionEnfermeria, registrarEvaluacionEnfermeria, listarEvaluacionesEnfermeria,
   validarEvaluacionMedica, registrarEvaluacionMedica, listarEvaluacionesMedicas
 };
