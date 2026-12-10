@@ -49,8 +49,13 @@ router.get('/internaciones/:id', personal, async (req, res, next) => {
     const enEmergencia = ficha.estado === 'activa' && servicioCamas.esAlaEmergencia(ficha.ala);
     const camasSala = enEmergencia ? await servicioCamas.camasAsignables(pool, ficha.sexo) : [];
 
+    // Un NN internado se puede vincular con un paciente ya registrado (solo lo ve quien puede identificarlo)
+    const puedeIdentificar = ficha.estado === 'activa' && ficha.es_nn && ['medico', 'admision'].includes(req.session.usuario.rol);
+    const vinculables = puedeIdentificar ? await emergencias.pacientesVinculables(pool) : [];
+
     res.render('internaciones/ficha', {
       ficha,
+      vinculables,
       enEmergencia,
       camasSala,
       evaluacionesEnfermeria,
@@ -197,6 +202,23 @@ router.post('/internaciones/:id/identificar', medicoOAdmision, async (req, res, 
   } catch (err) {
     // Otro alta con el mismo DNI en simultáneo
     if (err.code === '23505') return volver(res, id, 'error', 'Ese DNI ya está registrado: vuelva a intentar la identificación.');
+    next(err);
+  }
+});
+
+// Vincula un paciente NN con un paciente ya registrado, elegido de la lista
+router.post('/internaciones/:id/vincular', medicoOAdmision, async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return next();
+
+  const pacienteId = Number(req.body.paciente_id);
+  if (!Number.isInteger(pacienteId) || pacienteId <= 0) return volver(res, id, 'error', 'Seleccione el paciente a vincular.');
+
+  try {
+    const resultado = await pool.enTransaccion(client => emergencias.vincularPaciente(client, id, pacienteId));
+    if (resultado.error) return volver(res, id, 'error', resultado.error);
+    volver(res, id, 'success', 'identificado_fusionado');
+  } catch (err) {
     next(err);
   }
 });
