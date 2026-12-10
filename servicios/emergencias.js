@@ -12,7 +12,7 @@ async function asignarEmergencia(client, { motivo, sexo, medicoId }) {
     FROM camas
     JOIN habitaciones ON habitaciones.id = camas.habitacion_id
     JOIN alas ON alas.id = habitaciones.ala_id
-    WHERE alas.nombre ILIKE 'Emergencias'
+    WHERE alas.nombre ILIKE '%emergencia%'
       AND camas.estado = 'libre_higienizada'
       AND (camas.sexo IS NULL OR camas.sexo = $1)
     ORDER BY camas.id
