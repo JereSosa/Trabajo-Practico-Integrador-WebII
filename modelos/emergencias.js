@@ -53,58 +53,91 @@ async function asignarEmergencia(client, { motivo, sexo, medicoId }) {
   return { camaId, pacienteId, nombre, internacionId, emergenciaId: emergencia.rows[0].id };
 }
 
-// Identifica a un paciente NN de una internación activa con los datos reales (ver validarPaciente).
-// DNI nuevo: se completa la fila NN. DNI de un paciente existente: se fusiona (internación, emergencias,
-// cama y antecedentes pasan al existente, que conserva sus datos y completa los vacíos) y se borra la fila NN.
-// Todas las validaciones ocurren antes de escribir. Devuelve { error } o { pacienteId, fusionado }
-async function identificarPaciente(client, internacionId, datos) {
-  const internacion = await client.query(
-    'SELECT i.id, i.estado, i.paciente_id, p.es_nn FROM internaciones i JOIN pacientes p ON p.id = i.paciente_id WHERE i.id = $1 FOR UPDATE OF i',
+// Bloquea una internación activa de un paciente NN. Devuelve { error } o { nnId, sexo }
+async function obtenerNN(client, internacionId) {
+  const { rows } = await client.query(
+    'SELECT i.estado, i.paciente_id, p.es_nn, p.sexo FROM internaciones i JOIN pacientes p ON p.id = i.paciente_id WHERE i.id = $1 FOR UPDATE OF i',
     [internacionId]
   );
-  if (!internacion.rowCount) return { error: 'La internación no existe.' };
-  const { estado, paciente_id: nnId, es_nn: esNn } = internacion.rows[0];
-  if (estado !== 'activa') return { error: 'La internación está cerrada: solo se puede consultar.' };
-  if (!esNn) return { error: 'El paciente de esta internación ya está identificado.' };
+  if (!rows[0]) return { error: 'La internación no existe.' };
+  if (rows[0].estado !== 'activa') return { error: 'La internación está cerrada: solo se puede consultar.' };
+  if (!rows[0].es_nn) return { error: 'El paciente de esta internación ya está identificado.' };
+  return { nnId: rows[0].paciente_id, sexo: rows[0].sexo };
+}
 
-  const existente = await client.query(
-    'SELECT id, sexo FROM pacientes WHERE dni = $1 FOR UPDATE',
-    [datos.dni]
-  );
-  const destinoId = existente.rows[0] ? existente.rows[0].id : nnId;
-  const sexo = (existente.rows[0] && existente.rows[0].sexo) || datos.sexo;
-
-  if (destinoId !== nnId) {
-    const activa = await client.query("SELECT 1 FROM internaciones WHERE paciente_id = $1 AND estado = 'activa'", [destinoId]);
-    if (activa.rowCount) return { error: 'Ese DNI pertenece a un paciente con una internación activa: no se puede fusionar.' };
-    const cama = await client.query('SELECT 1 FROM camas WHERE paciente_id = $1', [destinoId]);
-    if (cama.rowCount) return { error: 'Ese DNI pertenece a un paciente que ocupa otra cama: no se puede fusionar.' };
+// Cama que ocupa el NN. El sexo real no puede chocar con la habitación (en emergencias se permite mezclar).
+// Devuelve { error } o { camaId } (null si no ocupa ninguna)
+async function camaDelNN(client, nnId, sexo) {
+  const { rows } = await client.query('SELECT id FROM camas WHERE paciente_id = $1', [nnId]);
+  if (!rows[0]) return { camaId: null };
+  const cama = await bloquearCama(client, rows[0].id);
+  const otras = await ocupacionHabitacion(client, cama.habitacion_id, cama.id);
+  if (!cama.esEmergencia && sexo && otras.sexos.size && !otras.sexos.has(sexo)) {
+    return { error: 'El sexo del paciente no es compatible con la habitación donde está internado.' };
   }
+  return { camaId: cama.id };
+}
 
-  // El sexo identificado no puede chocar con la habitación (en emergencias se permite mezclar)
-  const bed = await client.query('SELECT id FROM camas WHERE paciente_id = $1', [nnId]);
-  let camaId = null;
-  if (bed.rowCount) {
-    camaId = bed.rows[0].id;
-    const cama = await bloquearCama(client, camaId);
-    const otras = await ocupacionHabitacion(client, cama.habitacion_id, camaId);
-    if (!cama.esEmergencia && sexo && otras.sexos.size && !otras.sexos.has(sexo)) {
-      return { error: 'El sexo del paciente no es compatible con la habitación donde está internado.' };
-    }
-  }
+// Identifica a un paciente NN de una internación activa con los datos reales (ver validarPaciente).
+// DNI nuevo: se completa la fila NN. DNI de un paciente existente: se fusiona con él (ver fusionarNN).
+// Devuelve { error } o { pacienteId, fusionado }
+async function identificarPaciente(client, internacionId, datos) {
+  const nn = await obtenerNN(client, internacionId);
+  if (nn.error) return nn;
+  const { nnId } = nn;
 
-  if (destinoId === nnId) {
-    await client.query(`
-      UPDATE pacientes SET nombre = $1, dni = $2, sexo = $3, fecha_nacimiento = $4, telefono = $5, obra_social = $6,
-        contacto_emergencia = $7, direccion = COALESCE($8, direccion), tipo_sangre = COALESCE($9, tipo_sangre), es_nn = false
-      WHERE id = $10
-    `, [datos.nombre, datos.dni, datos.sexo, datos.fecha_nacimiento, datos.telefono, datos.obra_social,
-         datos.contacto_emergencia, datos.direccion, datos.tipo_sangre, nnId]);
-    if (camaId) await client.query('UPDATE camas SET sexo = $1 WHERE id = $2', [datos.sexo, camaId]);
-    return { pacienteId: nnId, fusionado: false };
-  }
+  const existente = await client.query('SELECT id, sexo FROM pacientes WHERE dni = $1 FOR UPDATE', [datos.dni]);
+  if (existente.rowCount) return fusionarNN(client, internacionId, nnId, existente.rows[0], datos);
 
-  // Fusión: la cama, la internación, las emergencias y los antecedentes pasan al paciente existente
+  const { error, camaId } = await camaDelNN(client, nnId, datos.sexo);
+  if (error) return { error };
+  await client.query(`
+    UPDATE pacientes SET nombre = $1, dni = $2, sexo = $3, fecha_nacimiento = $4, telefono = $5, obra_social = $6,
+      contacto_emergencia = $7, direccion = COALESCE($8, direccion), tipo_sangre = COALESCE($9, tipo_sangre), es_nn = false
+    WHERE id = $10
+  `, [datos.nombre, datos.dni, datos.sexo, datos.fecha_nacimiento, datos.telefono, datos.obra_social,
+       datos.contacto_emergencia, datos.direccion, datos.tipo_sangre, nnId]);
+  if (camaId) await client.query('UPDATE camas SET sexo = $1 WHERE id = $2', [datos.sexo, camaId]);
+  return { pacienteId: nnId, fusionado: false };
+}
+
+// Vincula la internación de un NN con un paciente ya registrado, elegido de la lista (aunque no tenga DNI cargado).
+// Devuelve { error } o { pacienteId, fusionado }
+async function vincularPaciente(client, internacionId, pacienteId) {
+  const nn = await obtenerNN(client, internacionId);
+  if (nn.error) return nn;
+
+  const { rows } = await client.query('SELECT id, sexo, es_nn FROM pacientes WHERE id = $1 FOR UPDATE', [pacienteId]);
+  if (!rows[0]) return { error: 'El paciente elegido no existe.' };
+  if (rows[0].es_nn) return { error: 'El paciente elegido tampoco está identificado.' };
+  return fusionarNN(client, internacionId, nn.nnId, rows[0], { sexo: nn.sexo });
+}
+
+// Pacientes identificados con los que se puede vincular un NN. Los internados se listan marcados (no se pueden elegir)
+async function pacientesVinculables(client) {
+  const { rows } = await client.query(`
+    SELECT p.id, p.nombre, p.dni, p.sexo,
+           (EXISTS (SELECT 1 FROM internaciones i WHERE i.paciente_id = p.id AND i.estado = 'activa')
+            OR EXISTS (SELECT 1 FROM camas c WHERE c.paciente_id = p.id)) AS internado
+    FROM pacientes p WHERE NOT p.es_nn
+    ORDER BY p.nombre, p.id
+  `);
+  return rows;
+}
+
+// Fusiona un NN con un paciente existente: la cama, la internación, las emergencias y los antecedentes pasan al
+// existente, que conserva sus datos y completa los vacíos, y se borra la fila NN. Valida todo antes de escribir.
+async function fusionarNN(client, internacionId, nnId, destino, datos) {
+  const destinoId = destino.id;
+  const sexo = destino.sexo || datos.sexo;
+
+  const activa = await client.query("SELECT 1 FROM internaciones WHERE paciente_id = $1 AND estado = 'activa'", [destinoId]);
+  if (activa.rowCount) return { error: 'Ese paciente ya tiene una internación activa: no se puede vincular.' };
+  const ocupada = await client.query('SELECT 1 FROM camas WHERE paciente_id = $1', [destinoId]);
+  if (ocupada.rowCount) return { error: 'Ese paciente ocupa otra cama: no se puede vincular.' };
+  const { error, camaId } = await camaDelNN(client, nnId, sexo);
+  if (error) return { error };
+
   if (camaId) await client.query('UPDATE camas SET paciente_id = $1, sexo = $2 WHERE id = $3', [destinoId, sexo, camaId]);
   await client.query('UPDATE internaciones SET paciente_id = $1 WHERE id = $2', [destinoId, internacionId]);
   await client.query('UPDATE emergencias SET paciente_id = $1 WHERE paciente_id = $2', [destinoId, nnId]);
@@ -115,10 +148,10 @@ async function identificarPaciente(client, internacionId, datos) {
   await client.query(`
     UPDATE pacientes SET fecha_nacimiento = COALESCE(fecha_nacimiento, $2), telefono = COALESCE(telefono, $3),
       obra_social = COALESCE(obra_social, $4), contacto_emergencia = COALESCE(contacto_emergencia, $5),
-      direccion = COALESCE(direccion, $6), tipo_sangre = COALESCE(tipo_sangre, $7)
+      direccion = COALESCE(direccion, $6), tipo_sangre = COALESCE(tipo_sangre, $7), sexo = COALESCE(sexo, $8)
     WHERE id = $1
   `, [destinoId, datos.fecha_nacimiento, datos.telefono, datos.obra_social, datos.contacto_emergencia,
-       datos.direccion, datos.tipo_sangre]);
+       datos.direccion, datos.tipo_sangre, sexo]);
   // Los turnos, derivaciones y antecedentes que queden en la fila NN se eliminan en cascada
   await client.query('DELETE FROM pacientes WHERE id = $1', [nnId]);
   return { pacienteId: destinoId, fusionado: true };
@@ -164,4 +197,16 @@ async function trasladarASala(client, internacionId, camaDestinoId) {
   return { camaId: camaDestinoId };
 }
 
-module.exports = { asignarEmergencia, identificarPaciente, trasladarASala };
+// Últimas emergencias registradas
+async function listarRecientes(client) {
+  const { rows } = await client.query(`
+    SELECT e.sexo, e.motivo, e.cama_id, e.estado, p.nombre AS paciente
+    FROM emergencias e
+    JOIN pacientes p ON p.id = e.paciente_id
+    ORDER BY e.id DESC
+    LIMIT 10;
+  `);
+  return rows;
+}
+
+module.exports = { asignarEmergencia, listarRecientes, identificarPaciente, vincularPaciente, pacientesVinculables, trasladarASala };

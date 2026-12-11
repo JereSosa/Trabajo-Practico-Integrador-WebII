@@ -1,7 +1,7 @@
 extends ../layout
 
 block titulo
-  h1.text-3xl.font-bold.mb-6.text-white.mt-20 Mi historial
+  h1.text-3xl.font-bold.mb-6.text-white Mi historial
 
 mixin dato(etiqueta, valor)
   div
@@ -33,7 +33,7 @@ block contenido
               td.px-4.py-2= origenes[i.origen] || i.origen
               td.px-4.py-2= i.motivo
               td.px-4.py-2 #{i.ala} – #{i.habitacion}#{i.cama_id ? ' – Cama ' + i.cama_id : ''}
-              td.px-4.py-2= i.medico_ingreso ? 'Dr. ' + i.medico_ingreso : '–'
+              td.px-4.py-2= i.medico_ingreso || '–'
               td.px-4.py-2= i.medicos.length ? i.medicos.map(m => 'Dr. ' + m.nombre + (m.especialidad ? ' (' + m.especialidad + ')' : '')).join(', ') : '–'
               td.px-4.py-2
                 = estadosInternacion[i.estado] || i.estado

@@ -1,7 +1,7 @@
 extends ../layout
 
 block contenido
-  .text-center.mt-24
+  .text-center.mt-12
     h1.text-5xl.font-bold.mb-12 Sistema HIS - Hospital Central
     if success == 'admitido'
       div(class="bg-green-600 text-white text-center py-2 px-4 rounded mb-6 font-semibold shadow")
@@ -27,14 +27,16 @@ block contenido
             i.fas.fa-user-md.mr-2
             | Derivación Médica
 
-    div(class="mt-8 flex justify-center")
-      form(action="/emergencia" method="get" class="w-full")
-        button(
-          type="submit"
-          class="bg-red-600 hover:bg-red-700 text-white font-extrabold text-3xl py-6 px-12 rounded-2xl shadow-2xl transition-transform transform hover:scale-105 flex items-center gap-4 mx-auto"
-        )
-          i.fas.fa-ambulance
-          | EMERGENCIA
+    //- La emergencia la registra solo admisión (el servidor lo vuelve a validar)
+    if usuario && usuario.rol === 'admision'
+      div(class="mt-8 flex justify-center")
+        form(action="/emergencia" method="get" class="w-full")
+          button(
+            type="submit"
+            class="bg-red-600 hover:bg-red-700 text-white font-extrabold text-3xl py-6 px-12 rounded-2xl shadow-2xl transition-transform transform hover:scale-105 flex items-center gap-4 mx-auto"
+          )
+            i.fas.fa-ambulance
+            | EMERGENCIA
 
     if usuario && usuario.rol != 'paciente'
         div(class="mt-12 flex flex-col md:flex-row items-center justify-center gap-6")

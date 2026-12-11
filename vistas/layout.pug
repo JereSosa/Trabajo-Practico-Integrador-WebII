@@ -14,42 +14,49 @@ html(lang="es")
     link(rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap")
     style.
       body { font-family: 'Poppins', sans-serif; }
+      /* En celular las tablas anchas se desplazan dentro de su propio espacio */
+      @media (max-width: 768px) { table { display: block; overflow-x: auto; } }
 
   body(class="min-h-screen bg-gradient-to-r from-gray-900 via-gray-800 to-gray-700 text-white relative overflow-x-hidden")
     //====================================================================================
-    // ICONO LOGIN (siempre aparece)
+    // ENCABEZADO: inicio, navegación del paciente y sesión
     //====================================================================================
-    div.absolute.top-0.right-0.m-2
+    header(class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 md:px-6")
+      div(class="flex flex-wrap items-center gap-x-6 gap-y-2")
+        a(href="/inicio" class="font-bold text-white hover:text-blue-300")
+          i.fas.fa-hospital.mr-2(aria-hidden="true")
+          | Sistema HIS
+        //– Navegación del paciente ––
+        if usuario && usuario.rol === 'paciente'
+          nav(class="flex flex-wrap gap-4 text-sm font-semibold" aria-label="Portal del paciente")
+            a(href="/mis-turnos" class="text-blue-300 hover:underline") Mis turnos
+            a(href="/turno" class="text-blue-300 hover:underline") Sacar turno
+            a(href="/mi-historial" class="text-blue-300 hover:underline") Mi historial
+            a(href="/mi-perfil" class="text-blue-300 hover:underline") Mi perfil
       if !usuario
         button#login-toggle(type="button" aria-haspopup="dialog" class="flex items-center space-x-2 focus:outline-none")
           span.font-semibold.text-white Ingresar
           i.fas.fa-user-circle.text-white.text-3xl
       else
-        span.font-semibold.text-white
-          | Bienvenido, 
-          if usuario.rol === 'medico'
-            | Dr. #{usuario.nombre} (Medicina)
-          else if usuario.rol === 'enfermero'
-            | #{usuario.nombre} (Enfermería)
-          else if usuario.rol === 'admision'
-            | #{usuario.nombre} (Admisión)
-          else
-            | #{usuario.nombre}
-        a(href="/logout" class="text-sm text-red-300 hover:underline ml-2") Cerrar sesión
-    //– Navegación del paciente ––
-    if usuario && usuario.rol === 'paciente'
-      nav(class="absolute top-0 left-0 m-2 flex flex-wrap gap-4 text-sm font-semibold" aria-label="Portal del paciente")
-        a(href="/mis-turnos" class="text-blue-300 hover:underline") Mis turnos
-        a(href="/turno" class="text-blue-300 hover:underline") Sacar turno
-        a(href="/mi-historial" class="text-blue-300 hover:underline") Mi historial
-        a(href="/mi-perfil" class="text-blue-300 hover:underline") Mi perfil
+        div
+          span.font-semibold.text-white
+            | Bienvenido, 
+            if usuario.rol === 'medico'
+              | Dr. #{usuario.nombre} (Medicina)
+            else if usuario.rol === 'enfermero'
+              | #{usuario.nombre} (Enfermería)
+            else if usuario.rol === 'admision'
+              | #{usuario.nombre} (Admisión)
+            else
+              | #{usuario.nombre}
+          a(href="/logout" class="text-sm text-red-300 hover:underline ml-2") Cerrar sesión
     //====================================================================================
     // MENSAJES DE ÉXITO / ERROR (si existen)
     //====================================================================================
     div(
       id="aviso-mensaje"
       class="fixed top-5 left-1/2 transform -translate-x-1/2 z-50"
-      style="min-width:400px;"
+      style="min-width:min(400px, 90vw);"
       role="status"
       aria-live="polite"
     )
@@ -62,9 +69,24 @@ html(lang="es")
       else if success == 'cama_agregada'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Cama agregada correctamente.
+      else if success == 'cama_asignada'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Paciente internado: la cama quedó ocupada.
+      else if success == 'cama_actualizada'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Cama actualizada correctamente.
       else if success == 'habitacion_creada'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Habitación creada correctamente.
+      else if success == 'habitacion_eliminada'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Habitación eliminada correctamente.
+      else if success == 'cama_eliminada'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Cama eliminada correctamente.
+      else if success == 'paciente_actualizado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Datos del paciente actualizados.
       else if success == 'paciente_eliminado'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Paciente eliminado correctamente.
@@ -125,6 +147,15 @@ html(lang="es")
       else if success == 'turno_cancelado'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Turno cancelado.
+      else if error == 'acceso_denegado'
+        div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | No tiene permiso para entrar a esa sección.
+      else if error == 'credenciales'
+        div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Usuario o contraseña incorrectos.
+      else if error == 'error'
+        div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Ocurrió un error inesperado. Intente nuevamente.
       else if error == 'usuario_existente'
         div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Usuario o email ya registrado.
@@ -295,13 +326,11 @@ html(lang="es")
       div#sidebar-overlay.fixed.inset-0.z-40.bg-black.bg-opacity-30.hidden
 
     //====================================================================================
-    // Aquí irá el título de cada vista (opcional)
+    // Título (opcional) y contenido específico de cada vista
     //====================================================================================
-    block titulo
-    //====================================================================================
-    // Aquí irá el contenido específico de cada vista (“block contenido”)
-    //====================================================================================
-    block contenido
+    div(class="px-4 pt-4 pb-10 md:px-6")
+      block titulo
+      block contenido
 
     //====================================================================================
     // SCRIPTS para abrir/cerra modales y sidebar, y autocierre de avisos
@@ -369,9 +398,9 @@ html(lang="es")
           $('rs-especialidad').required = esMedico;
         });
 
-        // Auto-cerrar el aviso después de 3 segundos
+        // Auto-cerrar el aviso después de 6 segundos
         const aviso = document.getElementById('aviso-mensaje');
-        if (aviso && aviso.children.length) setTimeout(() => aviso.replaceChildren(), 3000);
+        if (aviso && aviso.children.length) setTimeout(() => aviso.replaceChildren(), 6000);
 
         // Si existe sidebar: activamos la lógica de abrir/cerrar
         const menuBtn = document.getElementById('menu-btn');

@@ -1,7 +1,7 @@
 extends ../layout
 
 block titulo
-  h1.text-3xl.font-bold.mb-6.text-white.mt-20 Ficha de internación
+  h1.text-3xl.font-bold.mb-6.text-white Ficha de internación
 
 mixin dato(etiqueta, valor)
   div
@@ -29,7 +29,7 @@ block contenido
         strong Motivo de la cancelación:
         |  #{f.motivo_cancelacion}
         if f.cancelada_por_nombre
-          |  (cancelada por Dr. #{f.cancelada_por_nombre})
+          |  (cancelada por #{f.cancelada_por_nombre})
 
   if activa && puede.gestionar
     //- Modal de cancelación
@@ -86,7 +86,7 @@ block contenido
         +dato('Origen', origenes[f.origen] || f.origen)
         +dato('Motivo de internación', f.motivo)
         +dato('Ubicación', `${f.ala} – ${f.habitacion}${f.cama_id ? ' – Cama ' + f.cama_id : ''}`)
-        +dato('Internado por', f.medico_ingreso ? 'Dr. ' + f.medico_ingreso : (f.origen === 'emergencia' ? 'Emergencia sin médico asignado' : null))
+        +dato('Internado por', f.medico_ingreso || (f.origen === 'emergencia' ? 'Emergencia sin responsable registrado' : null))
         if f.derivacion_id
           +dato('Derivado por', (f.medico_derivante ? 'Dr. ' + f.medico_derivante : '–') + (f.medico_derivante_especialidad ? ' (' + f.medico_derivante_especialidad + ')' : ''))
           +dato('Motivo de la derivación', f.motivo_derivacion)
@@ -100,7 +100,7 @@ block contenido
     h2.text-xl.font-bold.mb-1.text-blue-300 Antecedentes del paciente
     p.text-xs.text-gray-400.mb-4
       if ant
-        | Última actualización: #{formatearFecha(ant.actualizado_en)}#{ant.actualizado_por_nombre ? ' por Dr. ' + ant.actualizado_por_nombre : ''}
+        | Última actualización: #{formatearFecha(ant.actualizado_en)}#{ant.actualizado_por_nombre ? ' por ' + ant.actualizado_por_nombre : ''}
       else
         | Todavía no se registraron antecedentes de este paciente.
     - const campos = [['enfermedades_previas', 'Enfermedades previas'], ['cirugias', 'Cirugías'], ['alergias', 'Alergias'], ['medicacion_habitual', 'Medicación habitual'], ['antecedentes_familiares', 'Antecedentes familiares']]

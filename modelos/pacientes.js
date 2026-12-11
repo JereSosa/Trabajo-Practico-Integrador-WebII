@@ -1,0 +1,298 @@
+// Lógica del paciente: edición por admisión, perfil del portal (solo datos de contacto) e historial propio.
+// Las funciones reciben un `client` (o el pool) para poder probarlas dentro de una transacción.
+
+const TELEFONO = /^[0-9\-+ ]{8,20}$/;
+
+const texto = (v) => (typeof v === 'string' ? v.trim() : '');
+
+// Valida los datos de contacto editables. Devuelve { error } o { telefono, direccion, contactoEmergencia, obraSocial }
+function validarContacto({ telefono, direccion, contacto_emergencia, obra_social }) {
+  const tel = texto(telefono);
+  const emergencia = texto(contacto_emergencia);
+  const dir = texto(direccion);
+  const obra = texto(obra_social);
+
+  if (!TELEFONO.test(tel)) return { error: 'Teléfono inválido' };
+  if (emergencia && !TELEFONO.test(emergencia)) return { error: 'Contacto de emergencia inválido' };
+  if (dir.length > 200) return { error: 'La dirección es demasiado larga' };
+  if (obra.length > 100) return { error: 'La obra social es demasiado larga' };
+
+  return { telefono: tel, direccion: dir || null, contactoEmergencia: emergencia || null, obraSocial: obra || null };
+}
+
+// Lista general: motivo de atención, médico derivante y ubicación de cada paciente
+async function listar(client) {
+  const { rows } = await client.query(`
+    SELECT p.id, p.nombre, p.telefono, p.es_nn, p.dni,
+           m.nombre AS medico_derivante,
+           COALESCE(
+             (SELECT motivo FROM internaciones WHERE paciente_id = p.id AND estado = 'activa' ORDER BY fecha_ingreso DESC LIMIT 1),
+             (SELECT motivo_derivacion FROM derivaciones WHERE paciente_id = p.id ORDER BY creado_en DESC LIMIT 1),
+             (SELECT motivo_turno FROM turnos WHERE paciente_id = p.id ORDER BY fecha DESC LIMIT 1)
+           ) AS motivo,
+           c.id AS cama_id,
+           h.nombre AS habitacion,
+           a.nombre AS ala
+    FROM pacientes p
+    LEFT JOIN derivaciones d ON d.paciente_id = p.id
+    LEFT JOIN medicos m ON m.id = d.medico_id
+    LEFT JOIN camas c ON c.paciente_id = p.id
+    LEFT JOIN habitaciones h ON h.id = c.habitacion_id
+    LEFT JOIN alas a ON a.id = h.ala_id
+    GROUP BY p.id, m.nombre, c.id, h.nombre, a.nombre
+    ORDER BY p.id;
+  `);
+  return rows;
+}
+
+// Paciente con su derivación y ubicación actual, o null si no existe
+async function buscarParaEditar(client, id) {
+  const { rows } = await client.query(`
+    SELECT p.*, d.medico_id, d.motivo_derivacion,
+           m.nombre AS medico_derivante, 
+           a.nombre AS ala, h.nombre AS habitacion, c.id AS cama_id
+    FROM pacientes p
+    LEFT JOIN derivaciones d ON d.paciente_id = p.id
+    LEFT JOIN medicos m ON m.id = d.medico_id
+    LEFT JOIN camas c ON c.paciente_id = p.id
+    LEFT JOIN habitaciones h ON h.id = c.habitacion_id
+    LEFT JOIN alas a ON a.id = h.ala_id
+    WHERE p.id = $1 LIMIT 1;
+  `, [id]);
+  return rows[0] || null;
+}
+
+// Elimina al paciente, salvo que tenga historia clínica (internaciones o cama ocupada)
+async function eliminar(client, pacienteId) {
+  const paciente = await client.query("SELECT id FROM pacientes WHERE id = $1 FOR UPDATE", [pacienteId]);
+  if (paciente.rowCount === 0) return { error: 'Paciente inexistente' };
+
+  const { rows } = await client.query(`
+    SELECT (EXISTS (SELECT 1 FROM internaciones WHERE paciente_id = $1)
+         OR EXISTS (SELECT 1 FROM camas WHERE paciente_id = $1)) AS tiene_historia
+  `, [pacienteId]);
+  if (rows[0].tiene_historia) {
+    return { error: 'No se puede eliminar: el paciente tiene historia clínica (internaciones). Dé de alta o cancele la internación.' };
+  }
+
+  // Turnos y derivaciones se eliminan en cascada
+  await client.query("DELETE FROM pacientes WHERE id = $1", [pacienteId]);
+  return { ok: true };
+}
+
+async function buscarPorId(client, pacienteId) {
+  const { rows } = await client.query('SELECT * FROM pacientes WHERE id = $1', [pacienteId]);
+  return rows[0] || null;
+}
+
+async function buscarPorEmail(client, email) {
+  const { rows } = await client.query('SELECT * FROM pacientes WHERE email = $1', [email]);
+  return rows[0] || null;
+}
+
+async function existeEmail(client, email) {
+  const { rowCount } = await client.query('SELECT 1 FROM pacientes WHERE email = $1', [email]);
+  return rowCount > 0;
+}
+
+// Cuenta nueva desde el registro: la contraseña llega ya convertida en hash
+async function registrar(client, { nombre, email, hash, telefono, sexo }) {
+  await client.query(
+    'INSERT INTO pacientes (nombre, email, password, telefono, sexo) VALUES ($1, $2, $3, $4, $5)',
+    [nombre, email, hash, telefono, sexo]
+  );
+}
+
+async function listarNombres(client) {
+  const { rows } = await client.query('SELECT id, nombre FROM pacientes ORDER BY nombre');
+  return rows;
+}
+
+// Pacientes identificados que no ocupan una cama (los que se pueden internar)
+async function listarSinCama(client) {
+  const { rows } = await client.query(`
+    SELECT id, nombre, dni, tipo_sangre, sexo, fecha_nacimiento,
+      (SELECT motivo_derivacion FROM derivaciones WHERE paciente_id = pacientes.id ORDER BY creado_en DESC LIMIT 1) as motivo_derivacion
+    FROM pacientes
+    WHERE NOT es_nn
+      AND id NOT IN (SELECT paciente_id FROM camas WHERE paciente_id IS NOT NULL)
+    ORDER BY nombre
+  `);
+  return rows;
+}
+
+// Convierte cadenas vacías en null para usarlas con COALESCE
+const vacioANull = (v) => (typeof v === 'string' && v.trim() === '' ? null : v);
+
+// Completa solo los datos que le faltan al paciente: no pisa los que ya tiene
+async function completarDatos(client, pacienteId, datos) {
+  await client.query(
+    `UPDATE pacientes SET
+       dni = COALESCE(dni, $1),
+       tipo_sangre = COALESCE(tipo_sangre, $2),
+       direccion = COALESCE(direccion, $3),
+       contacto_emergencia = COALESCE(contacto_emergencia, $4),
+       fecha_nacimiento = COALESCE(fecha_nacimiento, $5),
+       obra_social = COALESCE(obra_social, $6),
+       telefono = COALESCE(telefono, $7),
+       sexo = COALESCE(sexo, $8)
+     WHERE id = $9`,
+    [
+      datos.dni, datos.tipo_sangre, datos.direccion, datos.contacto_emergencia,
+      datos.fecha_nacimiento, datos.obra_social, datos.telefono, datos.sexo
+    ].map(vacioANull).concat(pacienteId)
+  );
+}
+
+// Valida la edición que hace admisión. Devuelve { error } o { nombre, telefono, medicoId, motivo }
+function validarEdicion({ nombre, telefono, medico_id, motivo_derivacion }) {
+  const datos = { nombre: texto(nombre), telefono: texto(telefono) || null, medicoId: null, motivo: texto(motivo_derivacion) };
+
+  if (datos.nombre.length < 2) return { error: 'El nombre es obligatorio.' };
+  if (datos.nombre.length > 100) return { error: 'El nombre admite hasta 100 caracteres.' };
+  if (datos.telefono && !TELEFONO.test(datos.telefono)) return { error: 'El teléfono debe tener entre 8 y 20 números.' };
+  if (datos.motivo.length > 2000) return { error: 'El motivo admite hasta 2000 caracteres.' };
+  if (texto(medico_id)) {
+    datos.medicoId = Number(medico_id);
+    if (!Number.isInteger(datos.medicoId)) return { error: 'El médico seleccionado no es válido.' };
+  }
+  return datos;
+}
+
+// Actualiza al paciente y, si se eligió un médico, su derivación. Devuelve { noExiste }, { error } o { ok }
+async function actualizarPaciente(client, pacienteId, datos) {
+  if (datos.medicoId) {
+    const medico = await client.query("SELECT 1 FROM medicos WHERE id = $1 AND rol = 'medico'", [datos.medicoId]);
+    if (!medico.rowCount) return { error: 'El médico seleccionado no es válido.' };
+  }
+
+  const { rowCount } = await client.query(
+    'UPDATE pacientes SET nombre = $1, telefono = $2 WHERE id = $3',
+    [datos.nombre, datos.telefono, pacienteId]
+  );
+  if (!rowCount) return { noExiste: true };
+
+  if (datos.medicoId) {
+    const derivacion = await client.query(
+      "UPDATE derivaciones SET medico_id = $1, motivo_derivacion = COALESCE(NULLIF($2, ''), motivo_derivacion) WHERE paciente_id = $3",
+      [datos.medicoId, datos.motivo, pacienteId]
+    );
+    if (!derivacion.rowCount) {
+      await client.query(
+        'INSERT INTO derivaciones (paciente_id, medico_id, motivo_derivacion, creado_en) VALUES ($1, $2, $3, NOW())',
+        [pacienteId, datos.medicoId, datos.motivo || 'Sin especificar']
+      );
+    }
+  }
+  return { ok: true };
+}
+
+// Solo se modifican los datos de contacto: identidad y datos clínicos quedan fuera
+async function actualizarContacto(client, pacienteId, datos) {
+  const { rowCount } = await client.query(
+    `UPDATE pacientes
+     SET telefono = $1, direccion = $2, contacto_emergencia = $3, obra_social = $4
+     WHERE id = $5`,
+    [datos.telefono, datos.direccion, datos.contactoEmergencia, datos.obraSocial, pacienteId]
+  );
+  return rowCount === 1;
+}
+
+async function obtenerPerfil(client, pacienteId) {
+  const { rows } = await client.query(
+    `SELECT id, nombre, email, dni, sexo, fecha_nacimiento, tipo_sangre,
+            telefono, direccion, contacto_emergencia, obra_social
+     FROM pacientes WHERE id = $1`,
+    [pacienteId]
+  );
+  return rows[0] || null;
+}
+
+// Todo lo que el paciente puede ver de su historia: internaciones (con sus médicos), altas, estudios, derivaciones y turnos atendidos
+async function obtenerHistorial(client, pacienteId) {
+  const internaciones = await client.query(
+    `SELECT i.id, i.fecha_ingreso, i.fecha_egreso, i.origen, i.motivo, i.estado, i.cama_id, i.motivo_cancelacion,
+            h.nombre AS habitacion, a.nombre AS ala, m.nombre AS medico_ingreso
+     FROM internaciones i
+     JOIN habitaciones h ON h.id = i.habitacion_id
+     JOIN alas a ON a.id = h.ala_id
+     LEFT JOIN medicos m ON m.id = i.medico_ingreso_id
+     WHERE i.paciente_id = $1
+     ORDER BY i.fecha_ingreso DESC, i.id DESC`,
+    [pacienteId]
+  );
+
+  const altas = await client.query(
+    `SELECT id, internacion_id, fecha_alta, tipo_alta, diagnostico_final, indicaciones,
+            receta, seguimiento, medico_alta, medico_alta_especialidad
+     FROM vista_historial_clinico
+     WHERE paciente_id = $1
+     ORDER BY fecha_alta DESC, id DESC`,
+    [pacienteId]
+  );
+
+  const derivaciones = await client.query(
+    `SELECT d.id, d.creado_en, d.motivo_derivacion, d.especialidad_derivacion, m.nombre AS medico
+     FROM derivaciones d
+     LEFT JOIN medicos m ON m.id = d.medico_id
+     WHERE d.paciente_id = $1
+     ORDER BY d.creado_en DESC, d.id DESC`,
+    [pacienteId]
+  );
+
+  const turnos = await client.query(
+    `SELECT t.id, t.fecha_turno, t.atendido_en, t.especialidad, t.motivo_turno,
+            m.nombre AS medico, m.especialidad AS medico_especialidad
+     FROM turnos t
+     JOIN medicos m ON m.id = t.medico_id
+     WHERE t.paciente_id = $1 AND t.estado = 'atendido'
+     ORDER BY t.atendido_en DESC, t.id DESC`,
+    [pacienteId]
+  );
+
+  // Estudios propios: el resultado solo se muestra cuando el estudio está realizado
+  const estudios = await client.query(
+    `SELECT e.id, e.internacion_id, e.tipo, e.descripcion, e.estado, e.solicitado_en, e.realizado_en,
+            CASE WHEN e.estado = 'realizado' THEN e.resultado END AS resultado,
+            m.nombre AS medico, m.especialidad AS medico_especialidad
+     FROM estudios e
+     JOIN internaciones i ON i.id = e.internacion_id
+     JOIN medicos m ON m.id = e.solicitado_por
+     WHERE i.paciente_id = $1
+     ORDER BY e.solicitado_en DESC, e.id DESC`,
+    [pacienteId]
+  );
+
+  // Médicos que atendieron cada internación: quienes evaluaron más el que dio el alta (sin repetir)
+  const atendieron = await client.query(
+    `SELECT i.id AS internacion_id, m.id, m.nombre, m.especialidad
+     FROM internaciones i
+     JOIN evaluaciones_medicas em ON em.internacion_id = i.id
+     JOIN medicos m ON m.id = em.medico_id
+     WHERE i.paciente_id = $1
+     UNION
+     SELECT i.id, m.id, m.nombre, m.especialidad
+     FROM internaciones i
+     JOIN historial_clinico hc ON hc.internacion_id = i.id
+     JOIN medicos m ON m.id = hc.medico_alta_id
+     WHERE i.paciente_id = $1
+     ORDER BY 1, 3`,
+    [pacienteId]
+  );
+  for (const i of internaciones.rows) {
+    i.medicos = atendieron.rows.filter(a => a.internacion_id === i.id);
+  }
+
+  return {
+    internaciones: internaciones.rows,
+    estudios: estudios.rows,
+    altas: altas.rows,
+    derivaciones: derivaciones.rows,
+    turnosAtendidos: turnos.rows
+  };
+}
+
+module.exports = {
+  listar, buscarParaEditar, eliminar, buscarPorId, buscarPorEmail, existeEmail, registrar, listarNombres, listarSinCama, completarDatos, validarEdicion, actualizarPaciente,
+  validarContacto, actualizarContacto, obtenerPerfil, obtenerHistorial
+};

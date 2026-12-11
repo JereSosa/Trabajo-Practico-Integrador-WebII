@@ -35,7 +35,7 @@ Instalación y configuración
 
 | Variable | Descripción | Ejemplo |
 |---|---|---|
-| `DATABASE_URL` | Cadena de conexión a PostgreSQL | `postgres://usuario:contraseña@localhost:5432/his_db` |
+| `DATABASE_URL` | Cadena de conexión a PostgreSQL (si es `localhost` se conecta sin SSL; si es remota, con SSL) | `postgres://usuario:contraseña@localhost:5432/his_db` |
 | `CODIGO_REGISTRO_STAFF` | Código para registrar personal médico | `SOYMEDICO2024` |
 | `PUERTO` | Puerto local del servidor | `3000` |
 
@@ -66,24 +66,28 @@ Todos usan la contraseña `Hospital2026`. El personal ingresa por "Ingresar" > p
 
 ```
 app.js                  Configuración de Express (vistas, sesión, middlewares) y montaje de las rutas
-configuracion/          Conexión a PostgreSQL (conexionBD.js) y store de sesiones (sesionStore.js)
-middlewares/auth.js     Control de acceso por rol: requiereRol, soloMedico, soloAdmision, soloPaciente, personal y combinaciones
-rutas/                  Un router por módulo:
-  auth.js                 inicio, registro, login, logout y proceso de ingreso
-  turnos.js               turnos: pedido, cancelación del paciente y agenda del personal
-  portal.js               portal del paciente: mi perfil y mi historial
-  derivaciones.js         derivaciones médicas
-  pacientes.js            pacientes y admisiones
-  habitaciones.js         habitaciones, camas y alas
-  emergencias.js          emergencias: paciente NN, internación y cama de emergencia
-  historial.js            historial clínico (listado y detalle de altas)
-  api.js                  endpoints /api y /test-db
-servicios/              Lógica con SQL reutilizable (emergencias, altas, turnos y portal del paciente), usada por las rutas dentro de una transacción
+rutas/                  Qué dirección existe y quién puede usarla: dirección + middleware + controlador
+controladores/          Reciben la petición, llaman al modelo y responden (página, redirección o error). Sin SQL
+modelos/                SQL y reglas del hospital (camas, admisión, internaciones, altas, turnos...)
 vistas/                 Plantillas Pug (layout.pug es la base compartida)
-hospital.sql           Respaldo de la base: esquema completo y datos de prueba
+middlewares/auth.js     Control de acceso por rol: requiereRol, soloMedico, soloAdmision, soloPaciente, personal y combinaciones
+configuracion/          Conexión a PostgreSQL (conexionBD.js, ssl.js) y store de sesiones (sesionStore.js)
+utilidades/             Formato de fechas, nombres que se muestran en las vistas y redirecciones
+migraciones/            Cambios de la base, numerados (los aplica scripts/migrar.js)
+hospital.sql            Respaldo de la base: esquema completo y datos de prueba
 ```
 
 Las sesiones se guardan en la tabla `sesiones` de PostgreSQL (se crea sola al iniciar la aplicación), de modo que funcionan también en Vercel, donde no hay memoria compartida entre instancias.
+
+### Cómo viaja una petición
+
+```
+navegador -> app.js (sesión) -> rutas/ (¿tiene permiso?) -> controladores/ -> modelos/ -> PostgreSQL
+                                                                 |
+navegador <----------------- vistas/ (Pug) <---------------------+
+```
+
+Cuando un cambio toca varias tablas, el controlador abre una transacción (`pool.enTransaccion`) y se la pasa al modelo: se guarda todo o no se guarda nada.
 
 ## Migraciones
 
@@ -100,7 +104,7 @@ Para agregar un cambio, crear el siguiente archivo numerado (por ejemplo `003_de
 
 - **Paciente:** registrarse desde "Ingresar" > "Regístrate", iniciar sesión y usar el portal del paciente (ver más abajo).
 - **Personal (médico, enfermero o admisión):** registrarse con el código de personal (`CODIGO_REGISTRO_STAFF`) eligiendo el rol (la especialidad se pide solo a los médicos) o usar los usuarios de prueba. Qué puede hacer cada uno está en "Permisos por rol".
-- **Emergencia (pública):** `/emergencia` no requiere iniciar sesión y asigna una cama libre de la sala de emergencias según el sexo indicado. Crea un paciente NN (sin identificar, "NN-<id>") con su internación activa; la cama queda ocupada por ese paciente.
+- **Emergencia (admisión):** `/emergencia` la registra solo el personal de admisión; asigna una cama libre de la sala de emergencias según el sexo indicado. Crea un paciente NN (sin identificar, "NN-<id>") con su internación activa; la cama queda ocupada por ese paciente.
 
 ## Alta e historial clínico
 
@@ -121,9 +125,10 @@ Solo una internación activa admite registros nuevos: al dar el alta la ficha pa
 
 ## Admisión, cancelación, pacientes NN y traslado
 
-- **Admisión (`/admisiones`):** se busca al paciente por DNI. Si existe se actualizan sus datos personales y de seguro ("Paciente existente"); si no, se crea su cuenta ("Paciente nuevo"). El mismo formulario registra la internación: motivo, origen (admisión directa, turno o derivación pendientes, que quedan vinculados) y una cama libre e higienizada; en habitaciones de 2 camas no se asigna si la otra está ocupada por un paciente de sexo diferente. Todo ocurre en una transacción (`POST /admisiones`) y rechaza al paciente que ya tiene una internación activa. Las reglas de cama están en `servicios/camas.js` y las comparte la edición de camas de `/habitaciones`.
+- **Admisión (`/admisiones`):** se busca al paciente por DNI. Si existe se actualizan sus datos personales y de seguro ("Paciente existente"); si no, se crea su cuenta ("Paciente nuevo"). El mismo formulario registra la internación: motivo, origen (admisión directa, turno o derivación pendientes, que quedan vinculados) y una cama libre e higienizada; en habitaciones de 2 camas no se asigna si la otra está ocupada por un paciente de sexo diferente. Todo ocurre en una transacción (`POST /admisiones`) y rechaza al paciente que ya tiene una internación activa. Las reglas de cama están en `modelos/camas.js` y las comparte la edición de camas de `/habitaciones`.
 - **Cancelación (`POST /internaciones/:id/cancelar`):** para errores de carga o si el paciente se arrepiente. Pide el motivo, guarda quién canceló y cuándo (migración 008), cierra la emergencia asociada y libera la cama: "libre e higienizada" si se marca "La cama no llegó a usarse", si no "higienizando". Funciona también sin cama. Si la internación ya tiene evaluaciones, estudios o medicación se bloquea y corresponde dar el alta. El motivo se ve en la ficha y en `/mi-historial`.
 - **Identificar un paciente NN (`POST /internaciones/:id/identificar`):** desde la ficha. Con un DNI nuevo se completan los datos de la misma fila. Si el DNI ya pertenece a un paciente, la internación, la emergencia, la cama y los antecedentes pasan a ese paciente (que conserva sus datos y completa los vacíos) y se elimina el registro NN; se rechaza si ese paciente ya tiene una internación activa o el sexo no es compatible con la habitación.
+- **Vincular un paciente NN con uno ya registrado (`POST /internaciones/:id/vincular`):** desde la ficha se lo elige de una lista, aunque no tenga DNI cargado. Aplica las mismas reglas que la fusión por DNI.
 - **Traslado desde emergencias (`POST /internaciones/:id/trasladar`):** es el caso del paciente derivado por la guardia, que ya tiene la atención registrada: solo cambia su ubicación a una cama de sala libre e higienizada; la cama de emergencias pasa a "higienizando" y la emergencia se cierra.
 
 ## Portal del paciente y agenda de turnos
@@ -157,6 +162,7 @@ El control está en el servidor (`middlewares/auth.js`, un middleware por ruta);
 | Evaluación médica, estudios y medicación | sí | no | no | no |
 | Dar de alta, derivaciones e historial clínico | sí | no | no | no |
 | Admitir, cancelar, identificar NN y trasladar | sí | no | sí | no |
+| Registrar una emergencia | no | no | sí | no |
 | Lista de pacientes | sí | no | sí | no |
 | Editar y eliminar pacientes | no | no | sí | no |
 | Agenda: ver y cancelar turnos | sí | no | sí | no |
@@ -167,12 +173,13 @@ El control está en el servidor (`middlewares/auth.js`, un middleware por ruta);
 
 Entre paréntesis, quién puede usarlos (M = médico, E = enfermero, A = admisión, P = paciente).
 
-- **Públicos:** `GET /inicio`, `POST /login/staff`, `POST /login/paciente`, `POST /registro-staff`, `POST /registro-paciente`, `GET /logout`, `POST /proceso-ingreso`, `GET /emergencia`, `POST /emergencia/asignar`.
+- **Públicos:** `GET /inicio`, `POST /login/staff`, `POST /login/paciente`, `POST /registro-staff`, `POST /registro-paciente`, `GET /logout`, `POST /proceso-ingreso`.
+- **Emergencia (A):** `GET /emergencia`, `POST /emergencia/asignar`.
 - **Turnos y portal (P):** `GET /turno`, `POST /turno-nuevo`, `GET /mis-turnos`, `POST /mis-turnos/:id/cancelar`, `GET /mi-perfil`, `POST /mi-perfil`, `GET /mi-historial`.
 - **Agenda:** `GET /turnos` (M, A), `POST /turnos/:id/atender` (M), `POST /turnos/:id/cancelar` (M, A).
 - **Pacientes y admisión:** `GET /pacientes` (M, A), `GET /pacientes/:id/editar`, `POST /pacientes/:id` y `POST /pacientes/:id/eliminar` (A), `GET /admisiones` y `POST /admisiones` (M, A).
-- **Habitaciones:** `GET /habitaciones` (M, E, A), `POST /camas/:id/edit` (M, E con restricciones, A), `POST /camas/:id/alta` (M), `POST /habitaciones`, `POST /camas`, `POST /camas/:id/delete`, `GET /alas`, `POST /alas`, `POST /alas/:id/edit` y `POST /alas/:id/delete` (A).
-- **Ficha de internación:** `GET /internaciones/:id` (M, E, A), `POST /internaciones/:id/antecedentes` y `.../enfermeria` (M, E), `.../evaluacion-medica`, `.../estudios`, `.../medicaciones`, `POST /estudios/:id/resultado`, `POST /estudios/:id/cancelar` y `POST /medicaciones/:id/suspender` (M), `.../cancelar`, `.../identificar` y `.../trasladar` (M, A).
+- **Habitaciones:** `GET /habitaciones` (M, E, A), `POST /camas/:id/edit` (M, E con restricciones, A), `POST /camas/:id/alta` (M), `POST /habitaciones`, `POST /habitaciones/:id/delete`, `POST /camas`, `POST /camas/:id/delete`, `GET /alas`, `POST /alas`, `POST /alas/:id/edit` y `POST /alas/:id/delete` (A).
+- **Ficha de internación:** `GET /internaciones/:id` (M, E, A), `POST /internaciones/:id/antecedentes` y `.../enfermeria` (M, E), `.../evaluacion-medica`, `.../estudios`, `.../medicaciones`, `POST /estudios/:id/resultado`, `POST /estudios/:id/cancelar` y `POST /medicaciones/:id/suspender` (M), `.../cancelar`, `.../identificar`, `.../vincular` y `.../trasladar` (M, A).
 - **Derivaciones e historial (M):** `GET /derivacion`, `POST /derivacion-nuevo`, `GET /historial`, `GET /historial/:id`.
 - **API (M):** `GET /api/pacientes-con-turno`, `GET /test-db`.
 
@@ -187,4 +194,6 @@ Entre paréntesis, quién puede usarlos (M = médico, E = enfermero, A = admisi�
 - **Asignación de camas con condiciones de carrera:** dos personas podían tomar la misma cama a la vez. Uso transacciones con `FOR UPDATE` (y `SKIP LOCKED` al buscar una libre) más índices únicos.
 - **Borrado de pacientes con historia clínica:** se perdían internaciones o fallaba con un error técnico. Ahora se bloquea con un mensaje claro y se ofrece cancelar la internación.
 - **Texto con codificación rota:** había nombres y datos con caracteres ilegibles. Los corregí con una migración de limpieza.
-- **`app.js` de 900 líneas:** estaba todo mezclado. Lo separé en routers por módulo (`rutas/`) y servicios con el SQL reutilizable (`servicios/`).
+- **No arrancaba con una base local:** la conexión exigía SSL siempre, como Neon, y un PostgreSQL instalado en la propia PC no lo tiene. Ahora depende de si la base es local o remota (`configuracion/ssl.js`).
+- **Se podía borrar una cama ocupada:** la internación quedaba sin ubicación y sin aviso. Ahora no se elimina una cama ocupada, ni una habitación con pacientes o que figure en el historial (`modelos/habitaciones.js`).
+- **`app.js` de 900 líneas:** estaba todo mezclado. Lo separé en rutas, controladores y modelos: el SQL está solo en `modelos/` y los permisos se ven de un vistazo en `rutas/`.

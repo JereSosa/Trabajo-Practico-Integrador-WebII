@@ -1,7 +1,29 @@
-//- Sección "Identificar paciente" de la ficha de un paciente NN (usa f)
+//- Sección "Identificar paciente" de la ficha de un paciente NN (usa f y vinculables)
 section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
   h2.text-xl.font-bold.mb-1.text-blue-300 Identificar paciente
-  p.text-xs.text-gray-400.mb-4 Si el DNI ya pertenece a un paciente registrado, la internación se fusiona con su historia y se elimina el registro NN.
+  p.text-xs.text-gray-400.mb-4 Seleccione el paciente si ya está registrado, o cargue sus datos si es la primera vez que viene.
+
+  h3.font-semibold.mb-2 Ya está registrado
+  if vinculables.some(p => !p.internado)
+    form#vincular-form.mb-6.border.border-gray-600.rounded.p-4(method="POST" action=`/internaciones/${f.id}/vincular`)
+      label.text-sm.font-semibold.block.mb-1(for="vincular-paciente") Paciente *
+      select#vincular-paciente.mb-2(name="paciente_id" required class="w-full border rounded px-2 py-1 text-black")
+        option(value="") Seleccionar paciente…
+        each p in vinculables
+          option(value=p.id disabled=p.internado)= `${p.nombre} – ${p.dni ? 'DNI ' + p.dni : 'sin DNI'}${p.sexo ? ' – ' + (p.sexo === 'M' ? 'Masculino' : 'Femenino') : ''}${p.internado ? ' (ya internado)' : ''}`
+      p.text-xs.text-gray-400.mb-3 La internación pasa a la historia de ese paciente y se elimina el registro NN. No se puede deshacer.
+      button(type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded") Vincular paciente
+    script.
+      document.getElementById('vincular-form').addEventListener('submit', function (e) {
+        const sel = document.getElementById('vincular-paciente');
+        const nombre = sel.options[sel.selectedIndex].textContent;
+        if (!confirm('¿Vincular esta internación con ' + nombre + '? No se puede deshacer.')) e.preventDefault();
+      });
+  else
+    p.text-sm.text-yellow-300.mb-6 No hay pacientes registrados disponibles para vincular.
+
+  h3.font-semibold.mb-2 Es la primera vez
+  p.text-xs.text-gray-400.mb-3 Si el DNI resulta ser de un paciente registrado, se vincula con él.
   form(method="POST" action=`/internaciones/${f.id}/identificar`)
     .grid.gap-4.mb-4(class="grid-cols-1 md:grid-cols-2")
       div
