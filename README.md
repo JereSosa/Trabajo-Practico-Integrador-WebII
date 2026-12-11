@@ -66,25 +66,28 @@ Todos usan la contraseña `Hospital2026`. El personal ingresa por "Ingresar" > p
 
 ```
 app.js                  Configuración de Express (vistas, sesión, middlewares) y montaje de las rutas
-configuracion/          Conexión a PostgreSQL (conexionBD.js) y store de sesiones (sesionStore.js)
-middlewares/auth.js     Control de acceso por rol: requiereRol, soloMedico, soloAdmision, soloPaciente, personal y combinaciones
-rutas/                  Un router por módulo:
-  auth.js                 inicio, registro, login, logout y proceso de ingreso
-  turnos.js               turnos: pedido, cancelación del paciente y agenda del personal
-  portal.js               portal del paciente: mi perfil y mi historial
-  derivaciones.js         derivaciones médicas
-  pacientes.js            pacientes y admisiones
-  habitaciones.js         habitaciones, camas y alas
-  emergencias.js          emergencias: paciente NN, internación y cama de emergencia
-  historial.js            historial clínico (listado y detalle de altas)
-  api.js                  endpoints /api y /test-db
-modelos/                SQL y reglas del hospital (camas, turnos, internaciones, altas...)
-utilidades/             Formato de fechas y nombres que se muestran en las vistas
+rutas/                  Qué dirección existe y quién puede usarla: dirección + middleware + controlador
+controladores/          Reciben la petición, llaman al modelo y responden (página, redirección o error). Sin SQL
+modelos/                SQL y reglas del hospital (camas, admisión, internaciones, altas, turnos...)
 vistas/                 Plantillas Pug (layout.pug es la base compartida)
-hospital.sql           Respaldo de la base: esquema completo y datos de prueba
+middlewares/auth.js     Control de acceso por rol: requiereRol, soloMedico, soloAdmision, soloPaciente, personal y combinaciones
+configuracion/          Conexión a PostgreSQL (conexionBD.js, ssl.js) y store de sesiones (sesionStore.js)
+utilidades/             Formato de fechas, nombres que se muestran en las vistas y redirecciones
+migraciones/            Cambios de la base, numerados (los aplica scripts/migrar.js)
+hospital.sql            Respaldo de la base: esquema completo y datos de prueba
 ```
 
 Las sesiones se guardan en la tabla `sesiones` de PostgreSQL (se crea sola al iniciar la aplicación), de modo que funcionan también en Vercel, donde no hay memoria compartida entre instancias.
+
+### Cómo viaja una petición
+
+```
+navegador -> app.js (sesión) -> rutas/ (¿tiene permiso?) -> controladores/ -> modelos/ -> PostgreSQL
+                                                                 |
+navegador <----------------- vistas/ (Pug) <---------------------+
+```
+
+Cuando un cambio toca varias tablas, el controlador abre una transacción (`pool.enTransaccion`) y se la pasa al modelo: se guarda todo o no se guarda nada.
 
 ## Migraciones
 
@@ -193,4 +196,4 @@ Entre paréntesis, quién puede usarlos (M = médico, E = enfermero, A = admisi�
 - **Texto con codificación rota:** había nombres y datos con caracteres ilegibles. Los corregí con una migración de limpieza.
 - **No arrancaba con una base local:** la conexión exigía SSL siempre, como Neon, y un PostgreSQL instalado en la propia PC no lo tiene. Ahora depende de si la base es local o remota (`configuracion/ssl.js`).
 - **Se podía borrar una cama ocupada:** la internación quedaba sin ubicación y sin aviso. Ahora no se elimina una cama ocupada, ni una habitación con pacientes o que figure en el historial (`modelos/habitaciones.js`).
-- **`app.js` de 900 líneas:** estaba todo mezclado. Lo separé en routers por módulo (`rutas/`) y modelos con el SQL y las reglas (`modelos/`).
+- **`app.js` de 900 líneas:** estaba todo mezclado. Lo separé en rutas, controladores y modelos: el SQL está solo en `modelos/` y los permisos se ven de un vistazo en `rutas/`.
