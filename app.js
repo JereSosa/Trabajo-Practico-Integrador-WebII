@@ -50,6 +50,7 @@ app.use(require('./rutas/turnos'));
 app.use(require('./rutas/portal'));
 app.use(require('./rutas/derivaciones'));
 app.use(require('./rutas/pacientes'));
+app.use(require('./rutas/admisiones'));
 app.use(require('./rutas/habitaciones'));
 app.use(require('./rutas/emergencias'));
 app.use(require('./rutas/historial'));
