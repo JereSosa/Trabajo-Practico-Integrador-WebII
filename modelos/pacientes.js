@@ -20,6 +20,34 @@ function validarContacto({ telefono, direccion, contacto_emergencia, obra_social
   return { telefono: tel, direccion: dir || null, contactoEmergencia: emergencia || null, obraSocial: obra || null };
 }
 
+async function buscarPorId(client, pacienteId) {
+  const { rows } = await client.query('SELECT * FROM pacientes WHERE id = $1', [pacienteId]);
+  return rows[0] || null;
+}
+
+// Convierte cadenas vacías en null para usarlas con COALESCE
+const vacioANull = (v) => (typeof v === 'string' && v.trim() === '' ? null : v);
+
+// Completa solo los datos que le faltan al paciente: no pisa los que ya tiene
+async function completarDatos(client, pacienteId, datos) {
+  await client.query(
+    `UPDATE pacientes SET
+       dni = COALESCE(dni, $1),
+       tipo_sangre = COALESCE(tipo_sangre, $2),
+       direccion = COALESCE(direccion, $3),
+       contacto_emergencia = COALESCE(contacto_emergencia, $4),
+       fecha_nacimiento = COALESCE(fecha_nacimiento, $5),
+       obra_social = COALESCE(obra_social, $6),
+       telefono = COALESCE(telefono, $7),
+       sexo = COALESCE(sexo, $8)
+     WHERE id = $9`,
+    [
+      datos.dni, datos.tipo_sangre, datos.direccion, datos.contacto_emergencia,
+      datos.fecha_nacimiento, datos.obra_social, datos.telefono, datos.sexo
+    ].map(vacioANull).concat(pacienteId)
+  );
+}
+
 // Valida la edición que hace admisión. Devuelve { error } o { nombre, telefono, medicoId, motivo }
 function validarEdicion({ nombre, telefono, medico_id, motivo_derivacion }) {
   const datos = { nombre: texto(nombre), telefono: texto(telefono) || null, medicoId: null, motivo: texto(motivo_derivacion) };
@@ -168,4 +196,7 @@ async function obtenerHistorial(client, pacienteId) {
   };
 }
 
-module.exports = { validarEdicion, actualizarPaciente, validarContacto, actualizarContacto, obtenerPerfil, obtenerHistorial };
+module.exports = {
+  buscarPorId, completarDatos, validarEdicion, actualizarPaciente,
+  validarContacto, actualizarContacto, obtenerPerfil, obtenerHistorial
+};
