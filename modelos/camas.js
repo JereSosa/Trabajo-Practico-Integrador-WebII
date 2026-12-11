@@ -138,6 +138,94 @@ async function crear(client, habitacionId) {
   return { ok: true };
 }
 
+// Estado actual de la cama, o null si no existe
+async function obtenerEstado(client, camaId) {
+  const { rows } = await client.query('SELECT estado FROM camas WHERE id = $1', [camaId]);
+  return rows[0] ? rows[0].estado : null;
+}
+
+// Cambia el estado de una cama o le asigna un paciente (con su internación). Devuelve { error } o { ok }
+async function editar(client, { camaId, estado, sexo, pacienteNuevo, usuarioId }) {
+  const cama = await bloquearCama(client, camaId);
+  if (!cama) return { error: 'cama_inexistente' };
+
+  const { habitacion_id: habitacionId, paciente_id: ocupanteActual } = cama;
+  const liberar = estado === 'libre_higienizada' || estado === 'higienizando';
+
+  // Elegir un paciente y dejar la cama sin ocupar es contradictorio: se avisa en vez de ignorarlo
+  if (liberar && pacienteNuevo) {
+    return { error: 'Eligió un paciente: para asignarle la cama, el estado debe ser "Ocupada".' };
+  }
+
+  // Una internación activa no se cierra liberando la cama: se da de alta (o se cancela)
+  if (liberar && ocupanteActual) {
+    const activa = await client.query(
+      "SELECT 1 FROM internaciones WHERE paciente_id = $1 AND estado = 'activa'",
+      [ocupanteActual]
+    );
+    if (activa.rowCount) {
+      return { error: 'Esta cama tiene una internación activa: use "Dar de alta" o cancele la internación.' };
+    }
+  }
+
+  if (!liberar && !pacienteNuevo && !ocupanteActual) {
+    return { error: 'Seleccione un paciente para ocupar la cama.' };
+  }
+
+  let sexoFinal = sexo || null;
+  let pacienteFinal = null;
+
+  if (!liberar) {
+    pacienteFinal = pacienteNuevo || ocupanteActual;
+    // Reglas comunes de asignación (ocupante, paciente ya internado, sexo de la habitación).
+    // Un paciente nuevo solo puede ir a una cama libre e higienizada
+    const exigirLibre = pacienteFinal !== ocupanteActual;
+    const verificacion = await verificarCamaAsignable(client, camaId, pacienteFinal, { exigirLibre });
+    if (verificacion.error) return { error: verificacion.error };
+    // Con paciente asignado se usa su sexo real, no el que manda el cliente
+    sexoFinal = verificacion.sexo || sexoFinal;
+  } else if (!(await ocupacionHabitacion(client, habitacionId, camaId)).hayOcupados) {
+    // Sin ocupantes, una cama libre no debe fijar el sexo de la habitación
+    sexoFinal = null;
+  }
+
+  await client.query(
+    'UPDATE camas SET estado = $1, sexo = $2, paciente_id = $3 WHERE id = $4',
+    [estado, sexoFinal, pacienteFinal, camaId]
+  );
+
+  if (pacienteFinal && pacienteFinal !== ocupanteActual) {
+    await internarEnCama(client, { pacienteId: pacienteFinal, habitacionId, camaId, usuarioId });
+  }
+  return { ok: true };
+}
+
+// Registra la estadía del paciente que pasa a ocupar la cama
+async function internarEnCama(client, { pacienteId, habitacionId, camaId, usuarioId }) {
+  // Si ya estaba internado pero sin cama, se le asigna a esa internación y no se abre otra
+  const abierta = await client.query(
+    "UPDATE internaciones SET habitacion_id = $2, cama_id = $3 WHERE paciente_id = $1 AND estado = 'activa'",
+    [pacienteId, habitacionId, camaId]
+  );
+  if (abierta.rowCount) return;
+
+  const { rows } = await client.query(
+    'SELECT id, motivo_derivacion FROM derivaciones WHERE paciente_id = $1 ORDER BY creado_en DESC, id DESC LIMIT 1',
+    [pacienteId]
+  );
+  const derivacion = rows[0];
+  await client.query(`
+    INSERT INTO internaciones (paciente_id, habitacion_id, cama_id, motivo, origen, derivacion_id, medico_ingreso_id)
+    VALUES ($1, $2, $3, $4, $5, $6, $7)
+  `, [
+    pacienteId, habitacionId, camaId,
+    derivacion ? derivacion.motivo_derivacion : 'Sin especificar',
+    derivacion ? 'derivacion' : 'admision',
+    derivacion ? derivacion.id : null,
+    usuarioId
+  ]);
+}
+
 // Elimina una cama, salvo que esté ocupada (la internación quedaría sin ubicación)
 async function eliminar(client, camaId) {
   const { rows } = await client.query('SELECT estado, paciente_id FROM camas WHERE id = $1 FOR UPDATE', [camaId]);
@@ -151,6 +239,6 @@ async function eliminar(client, camaId) {
 }
 
 module.exports = {
-  crear, eliminar,
+  crear, editar, eliminar, obtenerEstado,
   esAlaEmergencia, bloquearCama, ocupacionHabitacion, verificarCamaAsignable, ocuparCama, liberarCama, camasAsignables
 };
