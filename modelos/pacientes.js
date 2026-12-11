@@ -108,6 +108,19 @@ async function listarNombres(client) {
   return rows;
 }
 
+// Pacientes identificados que no ocupan una cama (los que se pueden internar)
+async function listarSinCama(client) {
+  const { rows } = await client.query(`
+    SELECT id, nombre, dni, tipo_sangre, sexo, fecha_nacimiento,
+      (SELECT motivo_derivacion FROM derivaciones WHERE paciente_id = pacientes.id ORDER BY creado_en DESC LIMIT 1) as motivo_derivacion
+    FROM pacientes
+    WHERE NOT es_nn
+      AND id NOT IN (SELECT paciente_id FROM camas WHERE paciente_id IS NOT NULL)
+    ORDER BY nombre
+  `);
+  return rows;
+}
+
 // Convierte cadenas vacías en null para usarlas con COALESCE
 const vacioANull = (v) => (typeof v === 'string' && v.trim() === '' ? null : v);
 
@@ -280,6 +293,6 @@ async function obtenerHistorial(client, pacienteId) {
 }
 
 module.exports = {
-  listar, buscarParaEditar, eliminar, buscarPorId, buscarPorEmail, existeEmail, registrar, listarNombres, completarDatos, validarEdicion, actualizarPaciente,
+  listar, buscarParaEditar, eliminar, buscarPorId, buscarPorEmail, existeEmail, registrar, listarNombres, listarSinCama, completarDatos, validarEdicion, actualizarPaciente,
   validarContacto, actualizarContacto, obtenerPerfil, obtenerHistorial
 };

@@ -1,136 +1,17 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
+const habitaciones = require('../controladores/habitaciones');
 const { personal, soloAdmision, soloMedico } = require('../middlewares/auth');
 const { darDeAlta } = require('../modelos/altas');
-const { calcularEdad } = require('../utilidades/formato');
 const servicioCamas = require('../modelos/camas');
 const servicioHabitaciones = require('../modelos/habitaciones');
 
 const router = express.Router();
 
-//Habitaciones y camas
-
-//Listar habitaciones, camas y pacientes disponibles
-router.get("/habitaciones", personal, async (req, res) => {
-  const result = await pool.query(`
-    SELECT a.id AS ala_id, a.nombre AS ala,
-           h.id AS hab_id, h.nombre AS habitacion,
-           c.id AS cama_id, c.estado, c.sexo,
-           p.id AS paciente_id, p.nombre AS paciente_nombre, p.dni, p.tipo_sangre, p.sexo AS paciente_sexo,
-           p.fecha_nacimiento, p.es_nn, d.motivo_derivacion, t.motivo_turno,
-           (SELECT motivo FROM internaciones WHERE paciente_id = p.id AND estado = 'activa' LIMIT 1) AS motivo_internacion,
-           (SELECT id FROM internaciones WHERE paciente_id = p.id AND estado = 'activa' LIMIT 1) AS internacion_id
-    FROM alas a
-    LEFT JOIN habitaciones h ON h.ala_id = a.id
-    LEFT JOIN camas c ON c.habitacion_id = h.id
-    LEFT JOIN pacientes p ON p.id = c.paciente_id
-    LEFT JOIN derivaciones d ON d.paciente_id = p.id
-    LEFT JOIN LATERAL (
-      SELECT motivo_turno FROM turnos WHERE paciente_id = p.id ORDER BY fecha DESC, id DESC LIMIT 1
-    ) t ON true
-    ORDER BY a.id, h.id, c.id
-  `);
-
-  const data = {};
-  const camas = [];
-
-  result.rows.forEach(r => {
-    if (!data[r.ala_id]) data[r.ala_id] = { nombre: r.ala, habitaciones: {} };
-
-    if (r.hab_id) {
-      const ala = data[r.ala_id];
-      if (!ala.habitaciones[r.hab_id]) {
-        ala.habitaciones[r.hab_id] = { nombre: r.habitacion, camas: [] };
-      }
-
-      const paciente = r.paciente_id ? {
-        id: r.paciente_id,
-        nombre: r.paciente_nombre,
-        dni: r.dni,
-        tipo_sangre: r.tipo_sangre,
-        sexo: r.paciente_sexo,
-        es_nn: r.es_nn,
-        internacion_id: r.internacion_id,
-        edad: r.fecha_nacimiento ? calcularEdad(r.fecha_nacimiento) : '-',
-        motivo: r.motivo_internacion || r.motivo_derivacion || r.motivo_turno || 'Emergencia'
-      } : null;
-
-      const cama = {
-        id: r.cama_id,
-        estado: r.estado,
-        sexo: r.sexo,
-        paciente
-      };
-
-      // Agregar al array global camas[] solo si no existe
-        const yaExisteEnCamas = camas.some(c => c.id === r.cama_id);
-        if (!yaExisteEnCamas) {
-        camas.push(cama);
-        }
-
-        // Agregar al array de la habitación solo si no existe
-        const camasHabitacion = ala.habitaciones[r.hab_id].camas;
-        const yaExisteEnHabitacion = camasHabitacion.some(c => c.id === r.cama_id);
-        if (!yaExisteEnHabitacion) {
-        camasHabitacion.push(cama);
-        }
-    }
-  });
-
-  const pacientes_disponibles = (await pool.query(`
-    SELECT id, nombre, dni, tipo_sangre, sexo, fecha_nacimiento,
-      (SELECT motivo_derivacion FROM derivaciones WHERE paciente_id = pacientes.id ORDER BY creado_en DESC LIMIT 1) as motivo_derivacion
-    FROM pacientes
-    WHERE NOT es_nn
-      AND id NOT IN (SELECT paciente_id FROM camas WHERE paciente_id IS NOT NULL)
-    ORDER BY nombre
-  `)).rows;
-
-  res.render("habitaciones/index", {
-    alas: Object.entries(data).map(([id, a]) => ({
-      id,
-      nombre: a.nombre,
-      habitaciones: Object.entries(a.habitaciones).map(([hid, h]) => ({
-        id: hid,
-        nombre: h.nombre,
-        camas: h.camas
-      })),
-    })),
-    camas,
-    pacientes_disponibles,
-    showSidebar: true,
-    success: req.query.success,
-    nn: typeof req.query.nn === 'string' && /^NN-\d+$/.test(req.query.nn) ? req.query.nn : null,
-    error: req.query.error
-  });
-});
-
-// Crear habitacion
-
-router.post('/habitaciones', soloAdmision, async (req, res, next) => {
-  const { ala_id, nombre } = req.body;
-  try {
-    const resultado = await servicioHabitaciones.crearHabitacion(pool, ala_id, nombre);
-    if (resultado.error) return res.status(400).json({ error: resultado.error });
-    res.sendStatus(201);
-  } catch (error) {
-    next(error);
-  }
-});
-
-// Eliminar habitación
-router.post('/habitaciones/:id/delete', soloAdmision, async (req, res, next) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) return next();
-
-  try {
-    const resultado = await pool.enTransaccion(client => servicioHabitaciones.eliminarHabitacion(client, id));
-    if (resultado.error) return res.redirect('/habitaciones?error=' + encodeURIComponent(resultado.error));
-    res.redirect('/habitaciones?success=habitacion_eliminada');
-  } catch (error) {
-    next(error);
-  }
-});
+// Habitaciones
+router.get('/habitaciones', personal, habitaciones.listar);
+router.post('/habitaciones', soloAdmision, habitaciones.crear);
+router.post('/habitaciones/:id/delete', soloAdmision, habitaciones.eliminar);
 
 // Crear cama
 router.post("/camas", soloAdmision, async (req, res, next) => {

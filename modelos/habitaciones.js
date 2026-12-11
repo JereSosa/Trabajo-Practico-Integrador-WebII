@@ -1,7 +1,70 @@
-// Alta y baja de habitaciones y baja de camas. Las funciones que borran reciben un client dentro de una
+// Listado, alta y baja de habitaciones y baja de camas. Las funciones que borran reciben un client dentro de una
 // transacción abierta por el llamador. Devuelven { error } con el motivo del rechazo o { ok }.
 
+const { calcularEdad } = require('../utilidades/formato');
+
 const MAX_NOMBRE = 50;
+
+// Ocupante de una cama con los datos que muestra la vista, o null si está vacía
+function armarOcupante(r) {
+  if (!r.paciente_id) return null;
+  return {
+    id: r.paciente_id,
+    nombre: r.paciente_nombre,
+    dni: r.dni,
+    tipo_sangre: r.tipo_sangre,
+    sexo: r.paciente_sexo,
+    es_nn: r.es_nn,
+    internacion_id: r.internacion_id,
+    edad: r.fecha_nacimiento ? calcularEdad(r.fecha_nacimiento) : '-',
+    motivo: r.motivo_internacion || r.motivo_derivacion || r.motivo_turno || 'Emergencia'
+  };
+}
+
+// Alas con sus habitaciones y camas. La consulta trae una fila por cama: acá se agrupan.
+// Devuelve { alas, camas }, donde camas es la lista completa sin agrupar
+async function listarPorAla(client) {
+  const { rows } = await client.query(`
+    SELECT a.id AS ala_id, a.nombre AS ala,
+           h.id AS hab_id, h.nombre AS habitacion,
+           c.id AS cama_id, c.estado, c.sexo,
+           p.id AS paciente_id, p.nombre AS paciente_nombre, p.dni, p.tipo_sangre, p.sexo AS paciente_sexo,
+           p.fecha_nacimiento, p.es_nn, d.motivo_derivacion, t.motivo_turno,
+           (SELECT motivo FROM internaciones WHERE paciente_id = p.id AND estado = 'activa' LIMIT 1) AS motivo_internacion,
+           (SELECT id FROM internaciones WHERE paciente_id = p.id AND estado = 'activa' LIMIT 1) AS internacion_id
+    FROM alas a
+    LEFT JOIN habitaciones h ON h.ala_id = a.id
+    LEFT JOIN camas c ON c.habitacion_id = h.id
+    LEFT JOIN pacientes p ON p.id = c.paciente_id
+    LEFT JOIN derivaciones d ON d.paciente_id = p.id
+    LEFT JOIN LATERAL (
+      SELECT motivo_turno FROM turnos WHERE paciente_id = p.id ORDER BY fecha DESC, id DESC LIMIT 1
+    ) t ON true
+    ORDER BY a.id, h.id, c.id
+  `);
+
+  const alas = {};
+  const camas = [];
+  // Una cama puede venir repetida (por los JOIN): se agrega una sola vez
+  const agregar = (lista, cama) => { if (!lista.some(c => c.id === cama.id)) lista.push(cama); };
+
+  for (const r of rows) {
+    if (!alas[r.ala_id]) alas[r.ala_id] = { id: r.ala_id, nombre: r.ala, habitaciones: {} };
+    if (!r.hab_id) continue;
+
+    const { habitaciones } = alas[r.ala_id];
+    if (!habitaciones[r.hab_id]) habitaciones[r.hab_id] = { id: r.hab_id, nombre: r.habitacion, camas: [] };
+
+    const cama = { id: r.cama_id, estado: r.estado, sexo: r.sexo, paciente: armarOcupante(r) };
+    agregar(camas, cama);
+    agregar(habitaciones[r.hab_id].camas, cama);
+  }
+
+  return {
+    alas: Object.values(alas).map(a => ({ ...a, habitaciones: Object.values(a.habitaciones) })),
+    camas
+  };
+}
 
 async function crearHabitacion(client, alaId, nombre) {
   const id = Number(alaId);
@@ -59,4 +122,4 @@ async function eliminarCama(client, camaId) {
   return { ok: true };
 }
 
-module.exports = { crearHabitacion, eliminarHabitacion, eliminarCama };
+module.exports = { listarPorAla, crearHabitacion, eliminarHabitacion, eliminarCama };
