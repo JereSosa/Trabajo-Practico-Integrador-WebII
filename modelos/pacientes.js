@@ -25,6 +25,24 @@ async function buscarPorId(client, pacienteId) {
   return rows[0] || null;
 }
 
+async function buscarPorEmail(client, email) {
+  const { rows } = await client.query('SELECT * FROM pacientes WHERE email = $1', [email]);
+  return rows[0] || null;
+}
+
+async function existeEmail(client, email) {
+  const { rowCount } = await client.query('SELECT 1 FROM pacientes WHERE email = $1', [email]);
+  return rowCount > 0;
+}
+
+// Cuenta nueva desde el registro: la contraseña llega ya convertida en hash
+async function registrar(client, { nombre, email, hash, telefono, sexo }) {
+  await client.query(
+    'INSERT INTO pacientes (nombre, email, password, telefono, sexo) VALUES ($1, $2, $3, $4, $5)',
+    [nombre, email, hash, telefono, sexo]
+  );
+}
+
 async function listarNombres(client) {
   const { rows } = await client.query('SELECT id, nombre FROM pacientes ORDER BY nombre');
   return rows;
@@ -202,6 +220,6 @@ async function obtenerHistorial(client, pacienteId) {
 }
 
 module.exports = {
-  buscarPorId, listarNombres, completarDatos, validarEdicion, actualizarPaciente,
+  buscarPorId, buscarPorEmail, existeEmail, registrar, listarNombres, completarDatos, validarEdicion, actualizarPaciente,
   validarContacto, actualizarContacto, obtenerPerfil, obtenerHistorial
 };
