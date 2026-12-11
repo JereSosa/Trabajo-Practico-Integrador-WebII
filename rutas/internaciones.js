@@ -3,6 +3,7 @@ const pool = require('../configuracion/conexionBD');
 const { personal, medicoOEnfermero, soloMedico, medicoOAdmision } = require('../middlewares/auth');
 const { formatearFecha, calcularEdad } = require('../utilidades/formato');
 const { ORIGENES, ESTADOS_INTERNACION } = require('../utilidades/etiquetas');
+const { volverAFicha: volver } = require('../utilidades/redirigir');
 const internaciones = require('../modelos/internaciones');
 const tratamientos = require('../modelos/tratamientos');
 const admision = require('../modelos/admision');
@@ -10,10 +11,6 @@ const emergencias = require('../modelos/emergencias');
 const servicioCamas = require('../modelos/camas');
 
 const router = express.Router();
-
-// Redirige a la ficha con un aviso (?success= / ?error=)
-const volver = (res, id, tipo, mensaje) =>
-  res.redirect(`/internaciones/${id}?${tipo}=${encodeURIComponent(mensaje)}`);
 
 // Ficha de la internación: datos del paciente y del ingreso, antecedentes y registros clínicos
 router.get('/internaciones/:id', personal, async (req, res, next) => {
@@ -115,42 +112,6 @@ router.post('/internaciones/:id/evaluacion-medica', soloMedico, async (req, res,
   }
 });
 
-// Pedido de un estudio diagnóstico
-router.post('/internaciones/:id/estudios', soloMedico, async (req, res, next) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) return next();
-
-  const datos = tratamientos.validarEstudio(req.body);
-  if (datos.error) return volver(res, id, 'error', datos.error);
-
-  try {
-    const resultado = await pool.enTransaccion(client =>
-      tratamientos.solicitarEstudio(client, id, req.session.usuario.id, datos));
-    if (resultado.error) return volver(res, id, 'error', resultado.error);
-    volver(res, id, 'success', 'estudio_solicitado');
-  } catch (err) {
-    next(err);
-  }
-});
-
-// Indicación de medicación
-router.post('/internaciones/:id/medicaciones', soloMedico, async (req, res, next) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) return next();
-
-  const datos = tratamientos.validarMedicacion(req.body);
-  if (datos.error) return volver(res, id, 'error', datos.error);
-
-  try {
-    const resultado = await pool.enTransaccion(client =>
-      tratamientos.indicarMedicacion(client, id, req.session.usuario.id, datos));
-    if (resultado.error) return volver(res, id, 'error', resultado.error);
-    volver(res, id, 'success', 'medicacion_indicada');
-  } catch (err) {
-    next(err);
-  }
-});
-
 // Cancelación de la internación (error de admisión o paciente arrepentido)
 router.post('/internaciones/:id/cancelar', medicoOAdmision, async (req, res, next) => {
   const id = Number(req.params.id);
@@ -223,28 +184,5 @@ router.post('/internaciones/:id/trasladar', medicoOAdmision, async (req, res, ne
     next(err);
   }
 });
-
-// Acciones sobre un estudio o una medicación existente: vuelven a la ficha de su internación
-function accionSobre(exito, ejecutar) {
-  return async (req, res, next) => {
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id)) return next();
-    try {
-      const resultado = await pool.enTransaccion(client => ejecutar(client, id, req.body));
-      if (!resultado) return next();
-      if (resultado.error) return volver(res, resultado.internacionId, 'error', resultado.error);
-      volver(res, resultado.internacionId, 'success', exito);
-    } catch (err) {
-      next(err);
-    }
-  };
-}
-
-router.post('/estudios/:id/resultado', soloMedico,
-  accionSobre('resultado_cargado', (client, id, body) => tratamientos.cargarResultado(client, id, body.resultado)));
-router.post('/estudios/:id/cancelar', soloMedico,
-  accionSobre('estudio_cancelado', (client, id) => tratamientos.cancelarEstudio(client, id)));
-router.post('/medicaciones/:id/suspender', soloMedico,
-  accionSobre('medicacion_suspendida', (client, id) => tratamientos.suspenderMedicacion(client, id)));
 
 module.exports = router;

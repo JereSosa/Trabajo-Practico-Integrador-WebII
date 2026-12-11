@@ -56,6 +56,7 @@ app.use(require('./rutas/alas'));
 app.use(require('./rutas/emergencias'));
 app.use(require('./rutas/historial'));
 app.use(require('./rutas/internaciones'));
+app.use(require('./rutas/tratamientos'));
 app.use(require('./rutas/api'));
 
 // Responde con la página de error, o con JSON si lo pidió un fetch/XHR
