@@ -78,7 +78,8 @@ rutas/                  Un router por módulo:
   emergencias.js          emergencias: paciente NN, internación y cama de emergencia
   historial.js            historial clínico (listado y detalle de altas)
   api.js                  endpoints /api y /test-db
-servicios/              Lógica con SQL reutilizable (emergencias, altas, turnos y portal del paciente), usada por las rutas dentro de una transacción
+modelos/                SQL y reglas del hospital (camas, turnos, internaciones, altas...)
+utilidades/             Formato de fechas y nombres que se muestran en las vistas
 vistas/                 Plantillas Pug (layout.pug es la base compartida)
 hospital.sql           Respaldo de la base: esquema completo y datos de prueba
 ```
@@ -121,7 +122,7 @@ Solo una internación activa admite registros nuevos: al dar el alta la ficha pa
 
 ## Admisión, cancelación, pacientes NN y traslado
 
-- **Admisión (`/admisiones`):** se busca al paciente por DNI. Si existe se actualizan sus datos personales y de seguro ("Paciente existente"); si no, se crea su cuenta ("Paciente nuevo"). El mismo formulario registra la internación: motivo, origen (admisión directa, turno o derivación pendientes, que quedan vinculados) y una cama libre e higienizada; en habitaciones de 2 camas no se asigna si la otra está ocupada por un paciente de sexo diferente. Todo ocurre en una transacción (`POST /admisiones`) y rechaza al paciente que ya tiene una internación activa. Las reglas de cama están en `servicios/camas.js` y las comparte la edición de camas de `/habitaciones`.
+- **Admisión (`/admisiones`):** se busca al paciente por DNI. Si existe se actualizan sus datos personales y de seguro ("Paciente existente"); si no, se crea su cuenta ("Paciente nuevo"). El mismo formulario registra la internación: motivo, origen (admisión directa, turno o derivación pendientes, que quedan vinculados) y una cama libre e higienizada; en habitaciones de 2 camas no se asigna si la otra está ocupada por un paciente de sexo diferente. Todo ocurre en una transacción (`POST /admisiones`) y rechaza al paciente que ya tiene una internación activa. Las reglas de cama están en `modelos/camas.js` y las comparte la edición de camas de `/habitaciones`.
 - **Cancelación (`POST /internaciones/:id/cancelar`):** para errores de carga o si el paciente se arrepiente. Pide el motivo, guarda quién canceló y cuándo (migración 008), cierra la emergencia asociada y libera la cama: "libre e higienizada" si se marca "La cama no llegó a usarse", si no "higienizando". Funciona también sin cama. Si la internación ya tiene evaluaciones, estudios o medicación se bloquea y corresponde dar el alta. El motivo se ve en la ficha y en `/mi-historial`.
 - **Identificar un paciente NN (`POST /internaciones/:id/identificar`):** desde la ficha. Con un DNI nuevo se completan los datos de la misma fila. Si el DNI ya pertenece a un paciente, la internación, la emergencia, la cama y los antecedentes pasan a ese paciente (que conserva sus datos y completa los vacíos) y se elimina el registro NN; se rechaza si ese paciente ya tiene una internación activa o el sexo no es compatible con la habitación.
 - **Vincular un paciente NN con uno ya registrado (`POST /internaciones/:id/vincular`):** desde la ficha se lo elige de una lista, aunque no tenga DNI cargado. Aplica las mismas reglas que la fusión por DNI.
@@ -191,5 +192,5 @@ Entre paréntesis, quién puede usarlos (M = médico, E = enfermero, A = admisi�
 - **Borrado de pacientes con historia clínica:** se perdían internaciones o fallaba con un error técnico. Ahora se bloquea con un mensaje claro y se ofrece cancelar la internación.
 - **Texto con codificación rota:** había nombres y datos con caracteres ilegibles. Los corregí con una migración de limpieza.
 - **No arrancaba con una base local:** la conexión exigía SSL siempre, como Neon, y un PostgreSQL instalado en la propia PC no lo tiene. Ahora depende de si la base es local o remota (`configuracion/ssl.js`).
-- **Se podía borrar una cama ocupada:** la internación quedaba sin ubicación y sin aviso. Ahora no se elimina una cama ocupada, ni una habitación con pacientes o que figure en el historial (`servicios/habitaciones.js`).
-- **`app.js` de 900 líneas:** estaba todo mezclado. Lo separé en routers por módulo (`rutas/`) y servicios con el SQL reutilizable (`servicios/`).
+- **Se podía borrar una cama ocupada:** la internación quedaba sin ubicación y sin aviso. Ahora no se elimina una cama ocupada, ni una habitación con pacientes o que figure en el historial (`modelos/habitaciones.js`).
+- **`app.js` de 900 líneas:** estaba todo mezclado. Lo separé en routers por módulo (`rutas/`) y modelos con el SQL y las reglas (`modelos/`).

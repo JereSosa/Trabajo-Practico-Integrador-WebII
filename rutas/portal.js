@@ -1,27 +1,12 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
 const { soloPaciente } = require('../middlewares/auth');
-const paciente = require('../servicios/paciente');
-const { formatearFecha } = require('../servicios/formato');
-const { TIPOS_ESTUDIO, ESTADOS_ESTUDIO } = require('../servicios/tratamientos');
+const paciente = require('../modelos/pacientes');
+const { formatearFecha } = require('../utilidades/formato');
+const { TIPOS_ALTA, ORIGENES, ESTADOS_INTERNACION } = require('../utilidades/etiquetas');
+const { TIPOS_ESTUDIO, ESTADOS_ESTUDIO } = require('../modelos/tratamientos');
 
 const router = express.Router();
-
-const TIPOS_ALTA = {
-  medica: 'Alta médica',
-  voluntaria: 'Alta voluntaria',
-  derivacion_externa: 'Derivación a otro centro',
-  fallecimiento: 'Fallecimiento'
-};
-
-const ORIGENES = {
-  turno: 'Turno',
-  derivacion: 'Derivación médica',
-  emergencia: 'Emergencia',
-  admision: 'Admisión'
-};
-
-const ESTADOS_INTERNACION = { activa: 'Internado', alta: 'Alta', cancelada: 'Cancelada' };
 
 // Perfil: datos personales de solo lectura y formulario de contacto
 router.get('/mi-perfil', soloPaciente, async (req, res, next) => {

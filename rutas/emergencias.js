@@ -1,7 +1,7 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
 const { soloAdmision } = require('../middlewares/auth');
-const { asignarEmergencia } = require('../servicios/emergencias');
+const { asignarEmergencia } = require('../modelos/emergencias');
 
 const router = express.Router();
 

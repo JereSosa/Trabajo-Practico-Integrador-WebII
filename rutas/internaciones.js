@@ -1,32 +1,15 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
 const { personal, medicoOEnfermero, soloMedico, medicoOAdmision } = require('../middlewares/auth');
-const { formatearFecha } = require('../servicios/formato');
-const internaciones = require('../servicios/internaciones');
-const tratamientos = require('../servicios/tratamientos');
-const admision = require('../servicios/admision');
-const emergencias = require('../servicios/emergencias');
-const servicioCamas = require('../servicios/camas');
+const { formatearFecha, calcularEdad } = require('../utilidades/formato');
+const { ORIGENES, ESTADOS_INTERNACION } = require('../utilidades/etiquetas');
+const internaciones = require('../modelos/internaciones');
+const tratamientos = require('../modelos/tratamientos');
+const admision = require('../modelos/admision');
+const emergencias = require('../modelos/emergencias');
+const servicioCamas = require('../modelos/camas');
 
 const router = express.Router();
-
-const ORIGENES = {
-  turno: 'Turno',
-  derivacion: 'Derivación médica',
-  emergencia: 'Emergencia',
-  admision: 'Admisión'
-};
-
-const ESTADOS = { activa: 'Internado', alta: 'Alta', cancelada: 'Cancelada' };
-
-function calcularEdad(fecha) {
-  if (!fecha) return null;
-  const f = new Date(fecha);
-  const hoy = new Date();
-  let edad = hoy.getFullYear() - f.getFullYear();
-  if (hoy.getMonth() < f.getMonth() || (hoy.getMonth() === f.getMonth() && hoy.getDate() < f.getDate())) edad--;
-  return edad;
-}
 
 // Redirige a la ficha con un aviso (?success= / ?error=)
 const volver = (res, id, tipo, mensaje) =>
@@ -67,7 +50,7 @@ router.get('/internaciones/:id', personal, async (req, res, next) => {
       vias: tratamientos.VIAS,
       edad: calcularEdad(ficha.fecha_nacimiento),
       origenes: ORIGENES,
-      estados: ESTADOS,
+      estados: ESTADOS_INTERNACION,
       formatearFecha,
       showSidebar: false,
       success: req.query.success,

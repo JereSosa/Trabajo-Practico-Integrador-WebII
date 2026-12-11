@@ -1,8 +1,8 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
 const { medicoOAdmision, soloMedico, soloPaciente } = require('../middlewares/auth');
-const turnos = require('../servicios/turnos');
-const { formatearFecha } = require('../servicios/formato');
+const turnos = require('../modelos/turnos');
+const { formatearFecha } = require('../utilidades/formato');
 
 const router = express.Router();
 

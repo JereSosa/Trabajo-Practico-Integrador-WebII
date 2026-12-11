@@ -1,10 +1,10 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
 const { medicoOAdmision, soloAdmision } = require('../middlewares/auth');
-const admision = require('../servicios/admision');
-const servicioPaciente = require('../servicios/paciente');
-const servicioCamas = require('../servicios/camas');
-const { ahoraLocal } = require('../servicios/turnos');
+const admision = require('../modelos/admision');
+const servicioPaciente = require('../modelos/pacientes');
+const servicioCamas = require('../modelos/camas');
+const { ahoraLocal } = require('../modelos/turnos');
 
 const router = express.Router();
 

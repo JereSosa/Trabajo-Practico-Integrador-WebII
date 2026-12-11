@@ -1,24 +1,14 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
 const { personal, soloAdmision, soloMedico } = require('../middlewares/auth');
-const { darDeAlta } = require('../servicios/altas');
-const servicioCamas = require('../servicios/camas');
-const servicioHabitaciones = require('../servicios/habitaciones');
+const { darDeAlta } = require('../modelos/altas');
+const { calcularEdad } = require('../utilidades/formato');
+const servicioCamas = require('../modelos/camas');
+const servicioHabitaciones = require('../modelos/habitaciones');
 
 const router = express.Router();
 
 //Habitaciones y camas
-
-//funcion para calcular edad
-function calcularEdad(fecha) {
-  const f = new Date(fecha);
-  const hoy = new Date();
-  let edad = hoy.getFullYear() - f.getFullYear();
-  if (hoy.getMonth() < f.getMonth() || (hoy.getMonth() === f.getMonth() && hoy.getDate() < f.getDate())) {
-    edad--;
-  }
-  return edad;
-}
 
 //Listar habitaciones, camas y pacientes disponibles
 router.get("/habitaciones", personal, async (req, res) => {
