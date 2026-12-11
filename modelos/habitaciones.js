@@ -1,4 +1,4 @@
-// Listado, alta y baja de habitaciones y baja de camas. Las funciones que borran reciben un client dentro de una
+// Listado, alta y baja de habitaciones. Las funciones que borran reciben un client dentro de una
 // transacción abierta por el llamador. Devuelven { error } con el motivo del rechazo o { ok }.
 
 const { calcularEdad } = require('../utilidades/formato');
@@ -110,16 +110,4 @@ async function eliminarHabitacion(client, habitacionId) {
   return { ok: true };
 }
 
-// Elimina una cama, salvo que esté ocupada (la internación quedaría sin ubicación)
-async function eliminarCama(client, camaId) {
-  const { rows } = await client.query('SELECT estado, paciente_id FROM camas WHERE id = $1 FOR UPDATE', [camaId]);
-  if (!rows[0]) return { error: 'cama_inexistente' };
-  if (rows[0].paciente_id || rows[0].estado === 'ocupada') {
-    return { error: 'No se puede eliminar: la cama está ocupada.' };
-  }
-
-  await client.query('DELETE FROM camas WHERE id = $1', [camaId]);
-  return { ok: true };
-}
-
-module.exports = { listarPorAla, crearHabitacion, eliminarHabitacion, eliminarCama };
+module.exports = { listarPorAla, crearHabitacion, eliminarHabitacion };

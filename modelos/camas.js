@@ -107,6 +107,50 @@ async function camasAsignables(client, sexo = null) {
   return rows;
 }
 
+// Máximo de camas por habitación
+const MAX_CAMAS_SALA = 2;
+const MAX_CAMAS_EMERGENCIA = 6;
+
+// Agrega una cama libre a la habitación. Devuelve { error } si la habitación ya está completa
+async function crear(client, habitacionId) {
+  const { rows } = await client.query(`
+    SELECT a.nombre AS ala, c.sexo
+    FROM habitaciones h
+    JOIN alas a ON a.id = h.ala_id
+    LEFT JOIN camas c ON c.habitacion_id = h.id
+    WHERE h.id = $1
+  `, [habitacionId]);
+
+  const esEmergencia = esAlaEmergencia(rows[0] && rows[0].ala);
+  const sexos = new Set(rows.map(r => r.sexo).filter(s => s));
+
+  if (!esEmergencia && sexos.size > 1) {
+    return { error: 'No se pueden mezclar sexos en una habitación no emergente.' };
+  }
+  if (!esEmergencia && rows.length >= MAX_CAMAS_SALA) {
+    return { error: 'No se pueden agregar más de 2 camas en esta habitación.' };
+  }
+  if (esEmergencia && rows.length >= MAX_CAMAS_EMERGENCIA) {
+    return { error: 'Máximo 6 camas en sala de emergencia.' };
+  }
+
+  await client.query("INSERT INTO camas (habitacion_id, estado) VALUES ($1, 'libre_higienizada')", [habitacionId]);
+  return { ok: true };
+}
+
+// Elimina una cama, salvo que esté ocupada (la internación quedaría sin ubicación)
+async function eliminar(client, camaId) {
+  const { rows } = await client.query('SELECT estado, paciente_id FROM camas WHERE id = $1 FOR UPDATE', [camaId]);
+  if (!rows[0]) return { error: 'cama_inexistente' };
+  if (rows[0].paciente_id || rows[0].estado === 'ocupada') {
+    return { error: 'No se puede eliminar: la cama está ocupada.' };
+  }
+
+  await client.query('DELETE FROM camas WHERE id = $1', [camaId]);
+  return { ok: true };
+}
+
 module.exports = {
+  crear, eliminar,
   esAlaEmergencia, bloquearCama, ocupacionHabitacion, verificarCamaAsignable, ocuparCama, liberarCama, camasAsignables
 };

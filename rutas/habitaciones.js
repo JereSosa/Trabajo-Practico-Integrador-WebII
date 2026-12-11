@@ -1,10 +1,9 @@
 const express = require('express');
 const pool = require('../configuracion/conexionBD');
-const habitaciones = require('../controladores/habitaciones');
 const { personal, soloAdmision, soloMedico } = require('../middlewares/auth');
-const { darDeAlta } = require('../modelos/altas');
+const habitaciones = require('../controladores/habitaciones');
+const camas = require('../controladores/camas');
 const servicioCamas = require('../modelos/camas');
-const servicioHabitaciones = require('../modelos/habitaciones');
 
 const router = express.Router();
 
@@ -13,47 +12,10 @@ router.get('/habitaciones', personal, habitaciones.listar);
 router.post('/habitaciones', soloAdmision, habitaciones.crear);
 router.post('/habitaciones/:id/delete', soloAdmision, habitaciones.eliminar);
 
-// Crear cama
-router.post("/camas", soloAdmision, async (req, res, next) => {
-  const { habitacion_id } = req.body;
-
-  try {
-    const { rows } = await pool.query(`
-      SELECT a.nombre AS ala, c.sexo
-      FROM habitaciones h
-      JOIN alas a ON a.id = h.ala_id
-      LEFT JOIN camas c ON c.habitacion_id = h.id
-      WHERE h.id = $1
-    `, [habitacion_id]);
-
-    const alaNombre = rows[0]?.ala || "";
-    const sexos = rows.map(r => r.sexo).filter(s => s);
-    const cantidadCamas = rows.length;
-    const esEmergencia = alaNombre.toLowerCase().includes("emergencia");
-    const sexoUnico = new Set(sexos);
-
-    if (!esEmergencia && sexoUnico.size > 1) {
-      return res.status(409).send("No se pueden mezclar sexos en una habitación no emergente.");
-    }
-
-    if (!esEmergencia && cantidadCamas >= 2) {
-      return res.status(409).send("No se pueden agregar más de 2 camas en esta habitación.");
-    }
-
-    if (esEmergencia && cantidadCamas >= 6) {
-      return res.status(409).send("Máximo 6 camas en sala de emergencia.");
-    }
-
-    await pool.query(
-      `INSERT INTO camas (habitacion_id, estado) VALUES ($1, 'libre_higienizada')`,
-      [habitacion_id]
-    );
-
-    res.sendStatus(201);
-  } catch (error) {
-    next(error);
-  }
-});
+// Camas
+router.post('/camas', soloAdmision, camas.crear);
+router.post('/camas/:id/alta', soloMedico, camas.darDeAlta);
+router.post('/camas/:id/delete', soloAdmision, camas.eliminar);
 
 //Editar cama
 router.post('/camas/:id/edit', personal, async (req, res) => {
@@ -153,45 +115,6 @@ router.post('/camas/:id/edit', personal, async (req, res) => {
   } catch (err) {
     console.error("Error al editar cama:", err);
     res.redirect('/habitaciones?error=' + encodeURIComponent('No se pudo guardar la cama. Intente nuevamente.'));
-  }
-});
-
-// Dar de alta al paciente de una cama (cierra la internación y registra el historial clínico)
-router.post('/camas/:id/alta', soloMedico, async (req, res, next) => {
-  const camaId = Number(req.params.id);
-  const volver = (mensaje) => res.redirect('/habitaciones?error=' + encodeURIComponent(mensaje));
-  if (!Number.isInteger(camaId)) return volver('La cama no existe.');
-
-  const { tipo_alta, diagnostico_final, indicaciones, receta, seguimiento } = req.body;
-  try {
-    const resultado = await pool.enTransaccion(client => darDeAlta(client, {
-      camaId,
-      medicoId: req.session.usuario.id,
-      tipoAlta: tipo_alta,
-      diagnostico: diagnostico_final,
-      indicaciones,
-      receta,
-      seguimiento
-    }));
-
-    if (resultado.error) return volver(resultado.error);
-    res.redirect('/habitaciones?success=alta');
-  } catch (err) {
-    next(err);
-  }
-});
-
-// Eliminar cama
-router.post('/camas/:id/delete', soloAdmision, async (req, res, next) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) return next();
-
-  try {
-    const resultado = await pool.enTransaccion(client => servicioHabitaciones.eliminarCama(client, id));
-    if (resultado.error) return res.redirect('/habitaciones?error=' + encodeURIComponent(resultado.error));
-    res.redirect('/habitaciones?success=cama_eliminada');
-  } catch (err) {
-    next(err);
   }
 });
 
