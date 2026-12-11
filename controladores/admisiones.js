@@ -3,7 +3,7 @@ const admision = require('../modelos/admision');
 const modeloCamas = require('../modelos/camas');
 const { ahoraLocal } = require('../modelos/turnos');
 
-// Admisiones (solo médicos): se busca al paciente por DNI; si existe se actualizan sus datos, si no se crea.
+// Admisiones (médicos y admisión): se busca al paciente por DNI; si existe se actualizan sus datos, si no se crea.
 // La internación con su cama se registra en la misma transacción.
 const MENSAJES_ADMISION = {
   cama_inexistente: 'La cama elegida no existe.',

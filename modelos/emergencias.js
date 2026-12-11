@@ -197,4 +197,16 @@ async function trasladarASala(client, internacionId, camaDestinoId) {
   return { camaId: camaDestinoId };
 }
 
-module.exports = { asignarEmergencia, identificarPaciente, vincularPaciente, pacientesVinculables, trasladarASala };
+// Últimas emergencias registradas
+async function listarRecientes(client) {
+  const { rows } = await client.query(`
+    SELECT e.sexo, e.motivo, e.cama_id, e.estado, p.nombre AS paciente
+    FROM emergencias e
+    JOIN pacientes p ON p.id = e.paciente_id
+    ORDER BY e.id DESC
+    LIMIT 10;
+  `);
+  return rows;
+}
+
+module.exports = { asignarEmergencia, listarRecientes, identificarPaciente, vincularPaciente, pacientesVinculables, trasladarASala };
