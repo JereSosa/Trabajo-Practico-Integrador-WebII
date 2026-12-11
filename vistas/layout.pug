@@ -138,6 +138,9 @@ html(lang="es")
       else if success == 'turno_cancelado'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Turno cancelado.
+      else if error == 'acceso_denegado'
+        div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | No tiene permiso para entrar a esa sección.
       else if error == 'usuario_existente'
         div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Usuario o email ya registrado.

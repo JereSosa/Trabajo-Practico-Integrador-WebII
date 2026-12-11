@@ -100,7 +100,7 @@ Para agregar un cambio, crear el siguiente archivo numerado (por ejemplo `003_de
 
 - **Paciente:** registrarse desde "Ingresar" > "Regístrate", iniciar sesión y usar el portal del paciente (ver más abajo).
 - **Personal (médico, enfermero o admisión):** registrarse con el código de personal (`CODIGO_REGISTRO_STAFF`) eligiendo el rol (la especialidad se pide solo a los médicos) o usar los usuarios de prueba. Qué puede hacer cada uno está en "Permisos por rol".
-- **Emergencia (pública):** `/emergencia` no requiere iniciar sesión y asigna una cama libre de la sala de emergencias según el sexo indicado. Crea un paciente NN (sin identificar, "NN-<id>") con su internación activa; la cama queda ocupada por ese paciente.
+- **Emergencia (admisión):** `/emergencia` la registra solo el personal de admisión; asigna una cama libre de la sala de emergencias según el sexo indicado. Crea un paciente NN (sin identificar, "NN-<id>") con su internación activa; la cama queda ocupada por ese paciente.
 
 ## Alta e historial clínico
 
@@ -158,6 +158,7 @@ El control está en el servidor (`middlewares/auth.js`, un middleware por ruta);
 | Evaluación médica, estudios y medicación | sí | no | no | no |
 | Dar de alta, derivaciones e historial clínico | sí | no | no | no |
 | Admitir, cancelar, identificar NN y trasladar | sí | no | sí | no |
+| Registrar una emergencia | no | no | sí | no |
 | Lista de pacientes | sí | no | sí | no |
 | Editar y eliminar pacientes | no | no | sí | no |
 | Agenda: ver y cancelar turnos | sí | no | sí | no |
@@ -168,7 +169,8 @@ El control está en el servidor (`middlewares/auth.js`, un middleware por ruta);
 
 Entre paréntesis, quién puede usarlos (M = médico, E = enfermero, A = admisión, P = paciente).
 
-- **Públicos:** `GET /inicio`, `POST /login/staff`, `POST /login/paciente`, `POST /registro-staff`, `POST /registro-paciente`, `GET /logout`, `POST /proceso-ingreso`, `GET /emergencia`, `POST /emergencia/asignar`.
+- **Públicos:** `GET /inicio`, `POST /login/staff`, `POST /login/paciente`, `POST /registro-staff`, `POST /registro-paciente`, `GET /logout`, `POST /proceso-ingreso`.
+- **Emergencia (A):** `GET /emergencia`, `POST /emergencia/asignar`.
 - **Turnos y portal (P):** `GET /turno`, `POST /turno-nuevo`, `GET /mis-turnos`, `POST /mis-turnos/:id/cancelar`, `GET /mi-perfil`, `POST /mi-perfil`, `GET /mi-historial`.
 - **Agenda:** `GET /turnos` (M, A), `POST /turnos/:id/atender` (M), `POST /turnos/:id/cancelar` (M, A).
 - **Pacientes y admisión:** `GET /pacientes` (M, A), `GET /pacientes/:id/editar`, `POST /pacientes/:id` y `POST /pacientes/:id/eliminar` (A), `GET /admisiones` y `POST /admisiones` (M, A).

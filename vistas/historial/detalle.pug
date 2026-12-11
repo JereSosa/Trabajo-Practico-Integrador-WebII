@@ -36,7 +36,7 @@ block contenido
         +dato('Origen', origenes[r.origen] || r.origen)
         +dato('Motivo', r.motivo)
         +dato('Ubicación', `${r.ala} – ${r.habitacion}${r.cama_id ? ' – Cama ' + r.cama_id : ''}`)
-        +dato('Internado por', r.medico_ingreso || (r.origen === 'emergencia' ? 'Emergencia sin médico asignado' : null))
+        +dato('Internado por', r.medico_ingreso || (r.origen === 'emergencia' ? 'Emergencia sin responsable registrado' : null))
 
     section.bg-gray-800.rounded-xl.p-6.shadow-lg
       h2.text-xl.font-bold.mb-4.text-blue-300 Derivación
