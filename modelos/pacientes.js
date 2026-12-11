@@ -25,6 +25,11 @@ async function buscarPorId(client, pacienteId) {
   return rows[0] || null;
 }
 
+async function listarNombres(client) {
+  const { rows } = await client.query('SELECT id, nombre FROM pacientes ORDER BY nombre');
+  return rows;
+}
+
 // Convierte cadenas vacías en null para usarlas con COALESCE
 const vacioANull = (v) => (typeof v === 'string' && v.trim() === '' ? null : v);
 
@@ -197,6 +202,6 @@ async function obtenerHistorial(client, pacienteId) {
 }
 
 module.exports = {
-  buscarPorId, completarDatos, validarEdicion, actualizarPaciente,
+  buscarPorId, listarNombres, completarDatos, validarEdicion, actualizarPaciente,
   validarContacto, actualizarContacto, obtenerPerfil, obtenerHistorial
 };

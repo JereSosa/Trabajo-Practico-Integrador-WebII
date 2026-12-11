@@ -26,6 +26,12 @@ pool.enTransaccion = async function enTransaccion(fn) {
   }
 };
 
+// Hora del servidor de base de datos (para probar la conexión)
+pool.fechaServidor = async function fechaServidor() {
+  const { rows } = await pool.query('SELECT NOW()');
+  return rows[0].now;
+};
+
 pool.connect()
 .then(client => {
 console.log('Conexión exitosa a la base de datos');

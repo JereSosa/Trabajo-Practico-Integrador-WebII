@@ -254,8 +254,23 @@ async function cancelarInternacion(client, { internacionId, medicoId, motivo, ca
   return { ok: true, camaId };
 }
 
+// Pacientes con internación activa en un ala (por el nombre del ala)
+async function pacientesPorAla(client, ala) {
+  const { rows } = await client.query(`
+    SELECT p.id, p.nombre, p.dni
+    FROM internaciones i
+    JOIN pacientes p ON p.id = i.paciente_id
+    JOIN habitaciones h ON h.id = i.habitacion_id
+    JOIN alas a ON a.id = h.ala_id
+    WHERE a.nombre = $1
+      AND i.fecha_egreso IS NULL
+    ORDER BY p.nombre
+  `, [ala]);
+  return rows;
+}
+
 module.exports = {
-  cancelarInternacion, MAX_TEXTO, texto, obtenerFicha, internacionActiva, validarAntecedentes, guardarAntecedentes,
+  pacientesPorAla, cancelarInternacion, MAX_TEXTO, texto, obtenerFicha, internacionActiva, validarAntecedentes, guardarAntecedentes,
   validarEvaluacionEnfermeria, registrarEvaluacionEnfermeria, listarEvaluacionesEnfermeria,
   validarEvaluacionMedica, registrarEvaluacionMedica, listarEvaluacionesMedicas
 };
