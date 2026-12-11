@@ -1,11 +1,10 @@
 const { Pool } = require("pg");
 require("dotenv").config();
+const opcionSsl = require('./ssl');
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: {
-    rejectUnauthorized: false, require: true
-  }
+  ssl: opcionSsl(process.env.DATABASE_URL)
 });
 
 // Una desconexión de un cliente inactivo (Neon) no debe tirar el proceso
@@ -29,11 +28,11 @@ pool.enTransaccion = async function enTransaccion(fn) {
 
 pool.connect()
 .then(client => {
-console.log('Conexión exitosa a Neon');
+console.log('Conexión exitosa a la base de datos');
 client.release();
 })
 .catch(err => {
-console.error('Error de conexión a Neon', err);
+console.error('Error de conexión a la base de datos', err);
 });
 
 module.exports = pool;

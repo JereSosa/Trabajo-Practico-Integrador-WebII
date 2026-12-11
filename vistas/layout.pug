@@ -78,6 +78,9 @@ html(lang="es")
       else if success == 'habitacion_creada'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Habitación creada correctamente.
+      else if success == 'paciente_actualizado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Datos del paciente actualizados.
       else if success == 'paciente_eliminado'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Paciente eliminado correctamente.
@@ -141,6 +144,12 @@ html(lang="es")
       else if error == 'acceso_denegado'
         div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | No tiene permiso para entrar a esa sección.
+      else if error == 'credenciales'
+        div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Usuario o contraseña incorrectos.
+      else if error == 'error'
+        div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Ocurrió un error inesperado. Intente nuevamente.
       else if error == 'usuario_existente'
         div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Usuario o email ya registrado.

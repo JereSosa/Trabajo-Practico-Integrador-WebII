@@ -12,15 +12,17 @@ block contenido
       type="text"
       name="nombre"
       required
+      minlength="2"
+      maxlength="100"
       value=paciente.nombre
       class="w-full p-2 rounded text-gray-900"
     )
 
     label.block.text-white Teléfono:
     input(
-      type="text"
+      type="tel"
       name="telefono"
-      required
+      maxlength="20"
       value=paciente.telefono
       class="w-full p-2 rounded text-gray-900"
     )

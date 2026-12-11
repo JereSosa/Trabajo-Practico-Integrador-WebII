@@ -35,7 +35,7 @@ Instalación y configuración
 
 | Variable | Descripción | Ejemplo |
 |---|---|---|
-| `DATABASE_URL` | Cadena de conexión a PostgreSQL | `postgres://usuario:contraseña@localhost:5432/his_db` |
+| `DATABASE_URL` | Cadena de conexión a PostgreSQL (si es `localhost` se conecta sin SSL; si es remota, con SSL) | `postgres://usuario:contraseña@localhost:5432/his_db` |
 | `CODIGO_REGISTRO_STAFF` | Código para registrar personal médico | `SOYMEDICO2024` |
 | `PUERTO` | Puerto local del servidor | `3000` |
 
@@ -190,4 +190,5 @@ Entre paréntesis, quién puede usarlos (M = médico, E = enfermero, A = admisi�
 - **Asignación de camas con condiciones de carrera:** dos personas podían tomar la misma cama a la vez. Uso transacciones con `FOR UPDATE` (y `SKIP LOCKED` al buscar una libre) más índices únicos.
 - **Borrado de pacientes con historia clínica:** se perdían internaciones o fallaba con un error técnico. Ahora se bloquea con un mensaje claro y se ofrece cancelar la internación.
 - **Texto con codificación rota:** había nombres y datos con caracteres ilegibles. Los corregí con una migración de limpieza.
+- **No arrancaba con una base local:** la conexión exigía SSL siempre, como Neon, y un PostgreSQL instalado en la propia PC no lo tiene. Ahora depende de si la base es local o remota (`configuracion/ssl.js`).
 - **`app.js` de 900 líneas:** estaba todo mezclado. Lo separé en routers por módulo (`rutas/`) y servicios con el SQL reutilizable (`servicios/`).

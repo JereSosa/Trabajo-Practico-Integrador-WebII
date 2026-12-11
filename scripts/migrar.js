@@ -6,6 +6,7 @@
 //   node scripts/migrar.js --produccion --confirmar -> aplica en producción
 const fs = require('fs');
 const path = require('path');
+const opcionSsl = require('../configuracion/ssl');
 const { Client } = require('pg');
 require('dotenv').config();
 
@@ -34,7 +35,7 @@ const carpeta = path.join(__dirname, '..', 'migraciones');
 
 async function main() {
   const archivos = fs.readdirSync(carpeta).filter(f => f.endsWith('.sql')).sort();
-  const client = new Client({ connectionString: url, ssl: { rejectUnauthorized: false } });
+  const client = new Client({ connectionString: url, ssl: opcionSsl(url) });
   await client.connect();
 
   console.log(`Destino: ${nombreDestino(url)} (${produccion ? 'PRODUCCIÓN' : 'desarrollo'})${simulacro ? ' - SIMULACRO, no se escribe nada' : ''}`);

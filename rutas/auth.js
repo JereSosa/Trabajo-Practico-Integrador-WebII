@@ -23,6 +23,13 @@ function iniciarSesion(req, res, usuario, destino) {
   });
 }
 
+// Compara la contraseña con el hash guardado. Un usuario inexistente o sin contraseña (por ejemplo, un
+// paciente cargado por admisión) se rechaza igual, sin revelar cuál de los dos datos está mal.
+async function claveCorrecta(password, cuenta) {
+  if (typeof password !== 'string' || !cuenta || !cuenta.password) return false;
+  return bcrypt.compare(password, cuenta.password);
+}
+
 // Ruta raíz
 router.get("/", (req, res) => res.redirect("/inicio"));
 
@@ -106,8 +113,9 @@ router.post('/registro-staff', async (req, res) => {
       rol
     }, '/inicio?success=staff');
   } catch (err) {
+    if (err.code === '23505') return res.redirect('/inicio?error=usuario_existente');
     console.error("Error en registro staff:", err);
-    return res.redirect('/inicio?error=usuario_existente');
+    return res.redirect('/inicio?error=error');
   }
 });
 
@@ -121,11 +129,8 @@ router.post('/login/staff', async (req, res) => {
       [usuario]
     );
 
-    if (!result.rowCount) return res.redirect('/inicio?error=usuario_existente');
-
     const medico = result.rows[0];
-    const valido = await bcrypt.compare(password, medico.password);
-    if (!valido) return res.redirect('/inicio?error=error');
+    if (!await claveCorrecta(password, medico)) return res.redirect('/inicio?error=credenciales');
 
     iniciarSesion(req, res, {
       id: medico.id,
@@ -144,11 +149,8 @@ router.post('/login/paciente', async (req, res) => {
 
   try {
     const result = await pool.query('SELECT * FROM pacientes WHERE email = $1', [email]);
-    if (!result.rowCount) return res.redirect('/inicio?error=no_encontrado');
-
     const paciente = result.rows[0];
-    const valido = await bcrypt.compare(password, paciente.password);
-    if (!valido) return res.redirect('/inicio?error=error');
+    if (!await claveCorrecta(password, paciente)) return res.redirect('/inicio?error=credenciales');
 
     iniciarSesion(req, res, {
       id: paciente.id,

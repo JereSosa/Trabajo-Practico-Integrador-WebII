@@ -2,12 +2,12 @@ const express = require('express');
 const pool = require('../configuracion/conexionBD');
 const { medicoOAdmision, soloAdmision } = require('../middlewares/auth');
 const admision = require('../servicios/admision');
+const servicioPaciente = require('../servicios/paciente');
 const servicioCamas = require('../servicios/camas');
 const { ahoraLocal } = require('../servicios/turnos');
 
 const router = express.Router();
 
-// Mostrar pacientes y emergencias
 // Mostrar pacientes y emergencias
 router.get("/pacientes", medicoOAdmision, async (req, res, next) => {
   try {
@@ -55,7 +55,8 @@ router.get("/pacientes", medicoOAdmision, async (req, res, next) => {
 // Editar paciente
 router.get("/pacientes/:id/editar", soloAdmision, async (req, res, next) => {
   try {
-    const { id } = req.params;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return next();
 
     const pacienteQuery = await pool.query(`
       SELECT p.*, d.medico_id, d.motivo_derivacion,
@@ -70,11 +71,14 @@ router.get("/pacientes/:id/editar", soloAdmision, async (req, res, next) => {
       WHERE p.id = $1 LIMIT 1;
     `, [id]);
 
+    if (!pacienteQuery.rowCount) return next();
+
     const medicosQuery = await pool.query("SELECT id, nombre FROM medicos WHERE rol = 'medico' ORDER BY nombre");
 
     res.render("pacientes/formulario", {
       paciente: pacienteQuery.rows[0],
-      medicos: medicosQuery.rows
+      medicos: medicosQuery.rows,
+      error: req.query.error
     });
   } catch (err) {
     next(err);
@@ -83,35 +87,19 @@ router.get("/pacientes/:id/editar", soloAdmision, async (req, res, next) => {
 
 // Actualizar paciente y derivación
 router.post("/pacientes/:id", soloAdmision, async (req, res, next) => {
-  const { id } = req.params;
-  const { nombre, telefono, medico_id, motivo_derivacion } = req.body;
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return next();
+
+  const volver = (mensaje) => res.redirect(`/pacientes/${id}/editar?error=${encodeURIComponent(mensaje)}`);
+  const datos = servicioPaciente.validarEdicion(req.body);
+  if (datos.error) return volver(datos.error);
 
   try {
-    await pool.query(
-      "UPDATE pacientes SET nombre = $1, telefono = $2 WHERE id = $3",
-      [nombre, telefono, id]
-    );
+    const resultado = await pool.enTransaccion(client => servicioPaciente.actualizarPaciente(client, id, datos));
+    if (resultado.noExiste) return next();
+    if (resultado.error) return volver(resultado.error);
 
-    const derivacionExistente = await pool.query(
-      "SELECT 1 FROM derivaciones WHERE paciente_id = $1",
-      [id]
-    );
-
-    if (medico_id) {
-      if (derivacionExistente.rowCount) {
-        await pool.query(
-          "UPDATE derivaciones SET medico_id = $1, motivo_derivacion = COALESCE(NULLIF($2, ''), motivo_derivacion) WHERE paciente_id = $3",
-          [medico_id, (motivo_derivacion || '').trim(), id]
-        );
-      } else {
-        await pool.query(
-          "INSERT INTO derivaciones (paciente_id, medico_id, motivo_derivacion, creado_en) VALUES ($1, $2, $3, NOW())",
-          [id, medico_id, (motivo_derivacion || '').trim() || 'Sin especificar']
-        );
-      }
-    }
-
-    res.redirect("/pacientes?success=1");
+    res.redirect("/pacientes?success=paciente_actualizado");
   } catch (err) {
     next(err);
   }
