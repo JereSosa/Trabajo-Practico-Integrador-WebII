@@ -174,7 +174,7 @@ Entre paréntesis, quién puede usarlos (M = médico, E = enfermero, A = admisi�
 - **Turnos y portal (P):** `GET /turno`, `POST /turno-nuevo`, `GET /mis-turnos`, `POST /mis-turnos/:id/cancelar`, `GET /mi-perfil`, `POST /mi-perfil`, `GET /mi-historial`.
 - **Agenda:** `GET /turnos` (M, A), `POST /turnos/:id/atender` (M), `POST /turnos/:id/cancelar` (M, A).
 - **Pacientes y admisión:** `GET /pacientes` (M, A), `GET /pacientes/:id/editar`, `POST /pacientes/:id` y `POST /pacientes/:id/eliminar` (A), `GET /admisiones` y `POST /admisiones` (M, A).
-- **Habitaciones:** `GET /habitaciones` (M, E, A), `POST /camas/:id/edit` (M, E con restricciones, A), `POST /camas/:id/alta` (M), `POST /habitaciones`, `POST /camas`, `POST /camas/:id/delete`, `GET /alas`, `POST /alas`, `POST /alas/:id/edit` y `POST /alas/:id/delete` (A).
+- **Habitaciones:** `GET /habitaciones` (M, E, A), `POST /camas/:id/edit` (M, E con restricciones, A), `POST /camas/:id/alta` (M), `POST /habitaciones`, `POST /habitaciones/:id/delete`, `POST /camas`, `POST /camas/:id/delete`, `GET /alas`, `POST /alas`, `POST /alas/:id/edit` y `POST /alas/:id/delete` (A).
 - **Ficha de internación:** `GET /internaciones/:id` (M, E, A), `POST /internaciones/:id/antecedentes` y `.../enfermeria` (M, E), `.../evaluacion-medica`, `.../estudios`, `.../medicaciones`, `POST /estudios/:id/resultado`, `POST /estudios/:id/cancelar` y `POST /medicaciones/:id/suspender` (M), `.../cancelar`, `.../identificar`, `.../vincular` y `.../trasladar` (M, A).
 - **Derivaciones e historial (M):** `GET /derivacion`, `POST /derivacion-nuevo`, `GET /historial`, `GET /historial/:id`.
 - **API (M):** `GET /api/pacientes-con-turno`, `GET /test-db`.
@@ -191,4 +191,5 @@ Entre paréntesis, quién puede usarlos (M = médico, E = enfermero, A = admisi�
 - **Borrado de pacientes con historia clínica:** se perdían internaciones o fallaba con un error técnico. Ahora se bloquea con un mensaje claro y se ofrece cancelar la internación.
 - **Texto con codificación rota:** había nombres y datos con caracteres ilegibles. Los corregí con una migración de limpieza.
 - **No arrancaba con una base local:** la conexión exigía SSL siempre, como Neon, y un PostgreSQL instalado en la propia PC no lo tiene. Ahora depende de si la base es local o remota (`configuracion/ssl.js`).
+- **Se podía borrar una cama ocupada:** la internación quedaba sin ubicación y sin aviso. Ahora no se elimina una cama ocupada, ni una habitación con pacientes o que figure en el historial (`servicios/habitaciones.js`).
 - **`app.js` de 900 líneas:** estaba todo mezclado. Lo separé en routers por módulo (`rutas/`) y servicios con el SQL reutilizable (`servicios/`).

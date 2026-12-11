@@ -4,7 +4,7 @@ block contenido
   header.flex.items-center.justify-center.px-6.py-4.bg-gray-800.shadow-md.mb-8.relative
     button#menu-btn.absolute.left-6.text-3xl.text-white(type="button" aria-label="Abrir menú")
       i.fas.fa-bars(aria-hidden="true")
-    h1.text-3xl.font-bold.text-white Gestión de Habitaciones
+    h1(class="px-10 text-center text-2xl md:text-3xl font-bold text-white") Gestión de Habitaciones
 
   main
     div.grid.gap-10(class="grid-cols-1 md:grid-cols-2 lg:grid-cols-3")
@@ -20,10 +20,15 @@ block contenido
                   h3.text-lg.font-bold.text-gray-800.flex-1 #{habitacion.nombre}
                   if usuario.rol === 'admision' && (cantCamas < 2 || ala.nombre.toLowerCase().includes('emergencia'))
                     button.add-cama-btn(type="button" data-hab=habitacion.id class="bg-blue-300 text-blue-900 text-sm font-bold px-2 py-1 rounded shadow hover:bg-blue-400") + Agregar Cama
+                  if usuario.rol === 'admision'
+                    form(action=`/habitaciones/${habitacion.id}/delete` method="POST" class="ml-2" onsubmit="return confirm('¿Eliminar esta habitación y sus camas?');")
+                      button(type="submit" aria-label=`Eliminar ${habitacion.nombre}` title="Eliminar habitación" class="bg-red-500 hover:bg-red-600 text-white text-sm px-2 py-1 rounded shadow")
+                        i.fas.fa-trash(aria-hidden="true")
 
                 .flex.flex-wrap.gap-2
                   each cama in habitacion.camas
                     if cama.id && cama.estado
+                      - const nombreEstado = { ocupada: 'Ocupada', higienizando: 'Higienizando', libre_higienizada: 'Libre' }[cama.estado] || cama.estado;
                       - const color = cama.estado === 'ocupada' ? 'bg-red-400' : cama.estado === 'higienizando' ? 'bg-yellow-300' : 'bg-green-400';
                       .cama-card.flex.flex-col.items-center.justify-center.w-24.h-24.rounded-xl.shadow-xl.cursor-pointer.relative.transition.text-white.text-center.text-xs.font-semibold.p-1(
                         class=`${color} hover:scale-105`
@@ -31,15 +36,16 @@ block contenido
                         data-estado=cama.estado
                         tabindex="0"
                         role="button"
-                        aria-label=`Cama ${cama.id}, ${cama.estado}`
+                        aria-label=`Cama ${cama.id}, ${nombreEstado}`
                       )
                         span.font-bold.text-lg #{cama.id}
                         i.fas.fa-bed.text-2xl.my-1
-                        span.text-xs.break-words.max-w-full.text-center #{cama.estado}
+                        span.text-xs.break-words.max-w-full.text-center #{nombreEstado}
           else
             .text-center.text-gray-600 No hay habitaciones creadas todavía.
-            if usuario.rol === 'admision'
-              button.add-habitacion-btn.bg-indigo-400.text-white.rounded.px-2.py-1.shadow.mt-2(type="button" data-ala=ala.id) + Crear Habitación
+
+          if usuario.rol === 'admision'
+            button.add-habitacion-btn.bg-indigo-400.text-white.rounded.px-2.py-1.shadow.mt-2(type="button" data-ala=ala.id) + Crear Habitación
 
   // Modal
   div#modal.hidden.fixed.inset-0.bg-black.bg-opacity-50.flex.items-center.justify-center.z-50
@@ -95,7 +101,7 @@ block contenido
       button#alta-btn.hidden(type="button" class="bg-green-600 hover:bg-green-700 text-white w-full px-4 py-2 rounded mt-4") Dar de alta
 
       if usuario.rol === 'admision'
-        form(method="POST" id="delete-form" class="mt-2")
+        form(method="POST" id="delete-form" class="mt-2" onsubmit="return confirm('¿Eliminar esta cama?');")
           button(type="submit" class="bg-red-500 hover:bg-red-600 text-white w-full px-4 py-2 rounded mt-2") 🗑️ Eliminar
 
   // Modal alta del paciente
@@ -277,7 +283,10 @@ block contenido
         document.getElementById('modal-paciente').value = '';
         document.getElementById('modal-form').action = `/camas/${id}/edit`;
         const formBorrar = document.getElementById('delete-form');
-        if (formBorrar) formBorrar.action = `/camas/${id}/delete`;
+        if (formBorrar) {
+          formBorrar.action = `/camas/${id}/delete`;
+          formBorrar.classList.toggle('hidden', cama.estado === 'ocupada');
+        }
         document.getElementById('alta-btn').classList.toggle('hidden', !(cama.estado === 'ocupada' && cama.paciente && window.rolUsuario === 'medico'));
         const fichaLink = document.getElementById('ficha-link');
         const internacionId = cama.paciente && cama.paciente.internacion_id;

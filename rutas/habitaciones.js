@@ -3,6 +3,7 @@ const pool = require('../configuracion/conexionBD');
 const { personal, soloAdmision, soloMedico } = require('../middlewares/auth');
 const { darDeAlta } = require('../servicios/altas');
 const servicioCamas = require('../servicios/camas');
+const servicioHabitaciones = require('../servicios/habitaciones');
 
 const router = express.Router();
 
@@ -119,11 +120,23 @@ router.get("/habitaciones", personal, async (req, res) => {
 router.post('/habitaciones', soloAdmision, async (req, res, next) => {
   const { ala_id, nombre } = req.body;
   try {
-    await pool.query(
-      'INSERT INTO habitaciones (ala_id, nombre) VALUES ($1, $2)',
-      [ala_id, nombre]
-    );
+    const resultado = await servicioHabitaciones.crearHabitacion(pool, ala_id, nombre);
+    if (resultado.error) return res.status(400).json({ error: resultado.error });
     res.sendStatus(201);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Eliminar habitación
+router.post('/habitaciones/:id/delete', soloAdmision, async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return next();
+
+  try {
+    const resultado = await pool.enTransaccion(client => servicioHabitaciones.eliminarHabitacion(client, id));
+    if (resultado.error) return res.redirect('/habitaciones?error=' + encodeURIComponent(resultado.error));
+    res.redirect('/habitaciones?success=habitacion_eliminada');
   } catch (error) {
     next(error);
   }
@@ -298,14 +311,16 @@ router.post('/camas/:id/alta', soloMedico, async (req, res, next) => {
 });
 
 // Eliminar cama
-router.post('/camas/:id/delete', soloAdmision, async (req, res) => {
-  const { id } = req.params;
+router.post('/camas/:id/delete', soloAdmision, async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return next();
+
   try {
-    await pool.query(`DELETE FROM camas WHERE id = $1`, [id]);
-    res.redirect('/habitaciones');
+    const resultado = await pool.enTransaccion(client => servicioHabitaciones.eliminarCama(client, id));
+    if (resultado.error) return res.redirect('/habitaciones?error=' + encodeURIComponent(resultado.error));
+    res.redirect('/habitaciones?success=cama_eliminada');
   } catch (err) {
-    console.error("Error al eliminar cama:", err);
-    res.redirect('/habitaciones?error=fallo_delete');
+    next(err);
   }
 });
 
@@ -357,6 +372,10 @@ router.post("/alas/:id/delete", soloAdmision, async (req, res) => {
     await pool.query("DELETE FROM alas WHERE id = $1", [id]);
     res.redirect("/alas?success=ala_eliminada");
   } catch (err) {
+    // Alguna de sus habitaciones figura en una internación
+    if (err.code === '23503') {
+      return res.redirect("/alas?error=" + encodeURIComponent("No se puede eliminar: el ala tiene internaciones registradas."));
+    }
     console.error("ERROR en POST /alas/:id/delete:", err);
     res.redirect("/alas?error=No se pudo eliminar el ala");
   }

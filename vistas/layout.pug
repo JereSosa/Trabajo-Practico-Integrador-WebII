@@ -78,6 +78,12 @@ html(lang="es")
       else if success == 'habitacion_creada'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Habitación creada correctamente.
+      else if success == 'habitacion_eliminada'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Habitación eliminada correctamente.
+      else if success == 'cama_eliminada'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Cama eliminada correctamente.
       else if success == 'paciente_actualizado'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Datos del paciente actualizados.
