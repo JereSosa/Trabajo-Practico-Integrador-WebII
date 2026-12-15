@@ -41,7 +41,7 @@ Instalación y configuración
 
 ## Restaurar la base
 
-El respaldo `hospital.sql` (en la raíz) crea todo el esquema (tablas, claves foráneas, CHECK, índices y comentarios) y carga los datos de prueba. Está armado con el esquema original más las migraciones 001 a 010, y las deja registradas en `migraciones_aplicadas`.
+El respaldo `hospital.sql` (en la raíz) crea todo el esquema (tablas, claves foráneas, CHECK, índices y comentarios) y carga los datos de prueba. Está armado con el esquema original más las migraciones 001 a 012, y las deja registradas en `migraciones_aplicadas`.
 
 1. Crear una base nueva y cargar el respaldo:
 
@@ -57,10 +57,10 @@ Todos usan la contraseña `Hospital2026`. El personal ingresa por "Ingresar" > p
 
 | Rol | Usuario / email | Qué puede hacer |
 |---|---|---|
-| Médico | `medico` o `medico@hospital.com` | Todo lo clínico: ficha, evaluación médica, estudios, medicación, alta, derivaciones, historial y agenda (atender y cancelar). También puede admitir y cancelar internaciones. |
+| Médico | `medico` o `medico@hospital.com` | Todo lo clínico: ficha, evaluación médica, estudios, medicación, alta, derivaciones e historial. Acepta o devuelve los turnos que admisión le reserva y atiende los suyos. También puede cancelar, identificar y trasladar internaciones. |
 | Enfermero | `enfermero` o `enfermero@hospital.com` | Ver camas y fichas, cargar antecedentes y evaluaciones de enfermería, y marcar como libre una cama que estaba higienizándose. No asigna pacientes. |
-| Admisión | `admision` o `admision@hospital.com` | Admitir por DNI, agenda de turnos (ver y cancelar), habitaciones, camas y alas, pacientes (editar y eliminar), identificar NN, trasladar y cancelar internaciones. No ve lo clínico. |
-| Paciente | `paciente@hospital.com` | Portal del paciente: sacar y cancelar turnos, mi perfil y mi historial. Tiene un turno pendiente cargado. |
+| Admisión | `admision` o `admision@hospital.com` | Admitir por DNI, cargar el DNI de los pacientes, aprobar o rechazar pedidos de turno y reservarlos a un médico, habitaciones, camas y alas, pacientes (editar y eliminar), identificar NN, trasladar y cancelar internaciones. No ve lo clínico. |
+| Paciente | `paciente@hospital.com` | Portal del paciente: pedir y cancelar turnos, mi perfil y mi historial. Tiene un turno confirmado cargado. |
 
 ## Estructura del proyecto
 
@@ -103,7 +103,7 @@ Para agregar un cambio, crear el siguiente archivo numerado (por ejemplo `003_de
 ## Roles y flujo para probar
 
 - **Paciente:** registrarse desde "Ingresar" > "Regístrate", iniciar sesión y usar el portal del paciente (ver más abajo).
-- **Personal (médico, enfermero o admisión):** registrarse con el código de personal (`CODIGO_REGISTRO_STAFF`) eligiendo el rol (la especialidad se pide solo a los médicos) o usar los usuarios de prueba. Qué puede hacer cada uno está en "Permisos por rol".
+- **Personal (médico, enfermero o admisión):** registrarse con el código de personal (`CODIGO_REGISTRO_STAFF`) eligiendo el rol (la especialidad se pide solo a los médicos y se elige de una lista) o usar los usuarios de prueba. Qué puede hacer cada uno está en "Permisos por rol".
 - **Emergencia (admisión):** `/emergencia` la registra solo el personal de admisión; asigna una cama libre de la sala de emergencias según el sexo indicado. Crea un paciente NN (sin identificar, "NN-<id>") con su internación activa; la cama queda ocupada por ese paciente.
 
 ## Alta e historial clínico
@@ -117,6 +117,7 @@ Para agregar un cambio, crear el siguiente archivo numerado (por ejemplo `003_de
 
 - **Datos:** paciente con contacto de emergencia, ingreso (origen, motivo, cama, quién internó, derivación) y **antecedentes** estructurados (enfermedades previas, cirugías, alergias, medicación habitual y familiares), que se guardan por paciente (`POST /internaciones/:id/antecedentes`, alta o actualización).
 - **Enfermería:** varias evaluaciones por internación con presión arterial, frecuencia cardíaca y respiratoria, temperatura, saturación (opcional), aspecto general, síntomas y plan de cuidados (`POST /internaciones/:id/enfermeria`). Los rangos se validan en el servidor y con CHECK en la base.
+- **Carga rápida:** cada campo tiene botones con valores frecuentes (`utilidades/opciones.js`). En los signos vitales completan el valor exacto (por ejemplo 120/80 llena sistólica y diastólica) y al lado se muestra en qué rango cae (Normal, Alta, Fiebre...) como referencia para adultos; en los textos suman o quitan frases, y al elegir un medicamento frecuente se completan dosis, vía y frecuencia habituales. Todo se puede escribir a mano y lo que se guarda es siempre el dato exacto.
 - **Médica:** evaluaciones periódicas con diagnóstico, plan de tratamiento y observaciones (`POST /internaciones/:id/evaluacion-medica`).
 - **Estudios:** se solicitan (`POST /internaciones/:id/estudios`), se les carga el resultado (`POST /estudios/:id/resultado`) o se cancelan (`POST /estudios/:id/cancelar`).
 - **Medicación:** se indica con dosis, vía y frecuencia (`POST /internaciones/:id/medicaciones`) y se suspende (`POST /medicaciones/:id/suspender`); para ajustar una dosis se suspende y se indica la nueva.
@@ -133,19 +134,30 @@ Solo una internación activa admite registros nuevos: al dar el alta la ficha pa
 
 ## Portal del paciente y agenda de turnos
 
+Un turno pasa por estos estados (migraciones 011 y 012):
+
+1. **Solicitado:** el paciente lo pide con motivo, especialidad y la fecha que prefiere.
+2. **Reservado:** admisión lo aprueba (puede cambiar la fecha) y elige al médico. No se aprueba si el paciente no tiene DNI cargado. También puede **rechazarlo**.
+3. **Pendiente (confirmado):** el médico lo acepta viendo los datos del paciente, sus alergias y la última derivación. Si lo devuelve, vuelve a "solicitado" sin médico.
+4. **Atendido** o **cancelado.**
+
+Cada médico atiende su especialidad, más Clínica médica y "Otra" (cualquiera las puede tomar). Las especialidades son una sola lista (`ESPECIALIDADES` en `utilidades/etiquetas.js`) que usan el registro del personal y el pedido de turno. En el inicio, unos globitos rojos avisan lo pendiente: a admisión, los pedidos por aprobar y los pacientes sin DNI; al médico, los turnos para aceptar; al paciente, los pedidos en espera.
+
 Al iniciar sesión, el paciente entra a `/mis-turnos`. Rutas (solo rol paciente):
 
-- `GET /turno` y `POST /turno-nuevo`: pedir un turno con fecha y hora futuras, especialidad y motivo. Se puede tener más de un turno pendiente.
-- `GET /mis-turnos`: turnos propios (pendientes primero), con estado y "Atendido por Dr. X" cuando corresponde. `POST /mis-turnos/:id/cancelar` cancela un turno propio que siga pendiente.
+- `GET /turno` y `POST /turno-nuevo`: pedir un turno con fecha y hora futuras, especialidad y motivo obligatorio. Se puede tener más de un pedido a la vez.
+- `GET /mis-turnos`: turnos propios (activos primero), con estado, médico asignado y avisos: si falta el DNI, si hay pedidos esperando confirmación y la fecha de cada turno confirmado (con el recordatorio de llevar el DNI). `POST /mis-turnos/:id/cancelar` cancela un turno propio solicitado, reservado o confirmado.
 - `GET /mi-perfil` y `POST /mi-perfil`: datos personales de solo lectura y edición de los datos de contacto (teléfono, dirección, contacto de emergencia y obra social). El email, el DNI, el sexo, la fecha de nacimiento y el tipo de sangre no se editan desde acá.
 - `GET /mi-historial`: internaciones, altas (diagnóstico, indicaciones, receta, seguimiento y médico), derivaciones y turnos atendidos. Además muestra los estudios propios (tipo, estado, resultado solo si ya se realizó, quién lo solicitó y fechas) y, por internación, los médicos que te atendieron (los que hicieron evaluaciones médicas y el que dio el alta). Cada paciente ve solo sus datos.
 
 Para el personal:
 
-- `GET /turnos` (médico y admisión): agenda de turnos con filtro `?estado=pendiente|atendido|cancelado|todos` (por defecto, pendientes con los de hoy en adelante primero).
-- `POST /turnos/:id/atender` (solo médico): marca el turno como atendido por el médico de la sesión. `POST /turnos/:id/cancelar` (médico y admisión): lo cancela. Ambas solo aplican a turnos pendientes.
+- `GET /turnos` (médico y admisión): agenda con filtro `?estado=solicitado|reservado|pendiente|atendido|cancelado|rechazado|todos`. Admisión ve por defecto los pedidos por aprobar; el médico, sus turnos confirmados (solo los suyos).
+- `POST /turnos/:id/aceptar` y `POST /turnos/:id/rechazar` (admisión): aprueba un pedido reservándolo a un médico de la especialidad, o lo rechaza.
+- `POST /turnos/:id/confirmar` y `POST /turnos/:id/devolver` (médico): acepta o devuelve un turno que le reservaron.
+- `POST /turnos/:id/atender` (médico): marca como atendido un turno confirmado. `POST /turnos/:id/cancelar` (médico y admisión): cancela un turno reservado o confirmado; el médico, solo los suyos.
 
-Los estados, la fecha pedida y el médico que atendió viven en la tabla `turnos` (migración 005).
+Los estados, la fecha, el médico y quién aprobó viven en la tabla `turnos` (migraciones 005, 011 y 012).
 
 ## Permisos por rol
 
@@ -161,12 +173,14 @@ El control está en el servidor (`middlewares/auth.js`, un middleware por ruta);
 | Antecedentes y evaluación de enfermería | sí | sí | no | no |
 | Evaluación médica, estudios y medicación | sí | no | no | no |
 | Dar de alta, derivaciones e historial clínico | sí | no | no | no |
-| Admitir, cancelar, identificar NN y trasladar | sí | no | sí | no |
+| Admitir (internar desde /admisiones) | no | no | sí | no |
+| Cancelar, identificar NN y trasladar | sí | no | sí | no |
 | Registrar una emergencia | no | no | sí | no |
 | Lista de pacientes | sí | no | sí | no |
-| Editar y eliminar pacientes | no | no | sí | no |
+| Editar y eliminar pacientes, cargar el DNI | no | no | sí | no |
 | Agenda: ver y cancelar turnos | sí | no | sí | no |
-| Agenda: atender un turno | sí | no | no | no |
+| Aprobar, rechazar y reservar pedidos de turno | no | no | sí | no |
+| Aceptar, devolver y atender sus turnos | sí | no | no | no |
 | Pedir turno, mi perfil, mi historial | no | no | no | sí |
 
 ## Endpoints
@@ -176,8 +190,8 @@ Entre paréntesis, quién puede usarlos (M = médico, E = enfermero, A = admisi�
 - **Públicos:** `GET /inicio`, `POST /login/staff`, `POST /login/paciente`, `POST /registro-staff`, `POST /registro-paciente`, `GET /logout`, `POST /proceso-ingreso`.
 - **Emergencia (A):** `GET /emergencia`, `POST /emergencia/asignar`.
 - **Turnos y portal (P):** `GET /turno`, `POST /turno-nuevo`, `GET /mis-turnos`, `POST /mis-turnos/:id/cancelar`, `GET /mi-perfil`, `POST /mi-perfil`, `GET /mi-historial`.
-- **Agenda:** `GET /turnos` (M, A), `POST /turnos/:id/atender` (M), `POST /turnos/:id/cancelar` (M, A).
-- **Pacientes y admisión:** `GET /pacientes` (M, A), `GET /pacientes/:id/editar`, `POST /pacientes/:id` y `POST /pacientes/:id/eliminar` (A), `GET /admisiones` y `POST /admisiones` (M, A).
+- **Agenda:** `GET /turnos` (M, A), `POST /turnos/:id/aceptar` y `.../rechazar` (A), `.../confirmar`, `.../devolver` y `.../atender` (M), `.../cancelar` (M, A).
+- **Pacientes y admisión:** `GET /pacientes` (M, A), `GET /pacientes/:id/editar`, `POST /pacientes/:id` y `POST /pacientes/:id/eliminar` (A), `GET /admisiones` y `POST /admisiones` (A).
 - **Habitaciones:** `GET /habitaciones` (M, E, A), `POST /camas/:id/edit` (M, E con restricciones, A), `POST /camas/:id/alta` (M), `POST /habitaciones`, `POST /habitaciones/:id/delete`, `POST /camas`, `POST /camas/:id/delete`, `GET /alas`, `POST /alas`, `POST /alas/:id/edit` y `POST /alas/:id/delete` (A).
 - **Ficha de internación:** `GET /internaciones/:id` (M, E, A), `POST /internaciones/:id/antecedentes` y `.../enfermeria` (M, E), `.../evaluacion-medica`, `.../estudios`, `.../medicaciones`, `POST /estudios/:id/resultado`, `POST /estudios/:id/cancelar` y `POST /medicaciones/:id/suspender` (M), `.../cancelar`, `.../identificar`, `.../vincular` y `.../trasladar` (M, A).
 - **Derivaciones e historial (M):** `GET /derivacion`, `POST /derivacion-nuevo`, `GET /historial`, `GET /historial/:id`.
