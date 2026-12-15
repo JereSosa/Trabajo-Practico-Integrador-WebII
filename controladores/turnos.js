@@ -1,9 +1,12 @@
 const pool = require('../configuracion/conexionBD');
 const pacientes = require('../modelos/pacientes');
 const turnos = require('../modelos/turnos');
-const { formatearFecha } = require('../utilidades/formato');
+const { formatearFecha, calcularEdad } = require('../utilidades/formato');
 
-const ESTADOS = { pendiente: 'Pendiente', atendido: 'Atendido', cancelado: 'Cancelado' };
+const ESTADOS = {
+  solicitado: 'Esperando aprobación', reservado: 'Esperando al médico', pendiente: 'Confirmado', atendido: 'Atendido',
+  cancelado: 'Cancelado', rechazado: 'Rechazado'
+};
 
 // Formulario para sacar un turno
 async function formulario(req, res, next) {
@@ -20,7 +23,7 @@ async function formulario(req, res, next) {
   }
 }
 
-// Siempre se crea un turno pendiente nuevo: el paciente puede tener varios
+// El paciente pide un turno: queda esperando que admisión lo acepte (puede pedir varios)
 async function crear(req, res, next) {
   const pacienteId = req.session.usuario.id;
 
@@ -29,24 +32,25 @@ async function crear(req, res, next) {
 
   try {
     await pool.enTransaccion(async (client) => {
-      // Completa solo los datos que le faltan al paciente de la sesión
+      // Completa solo los datos que le faltan al paciente de la sesión (el DNI lo carga admisión)
       await pacientes.completarDatos(client, pacienteId, req.body);
       await turnos.crearTurno(client, { pacienteId, ...datos });
     });
 
     res.redirect("/mis-turnos?success=turno");
   } catch (error) {
-    if (error.code === '23505') return res.redirect('/turno?error=El DNI ya está registrado');
     next(error);
   }
 }
 
-// Turnos del paciente: pendientes primero y luego el historial
+// Turnos del paciente: los que esperan aprobación o están confirmados primero y luego el historial
 async function misTurnos(req, res, next) {
   try {
     const lista = await turnos.listarTurnosPaciente(pool, req.session.usuario.id);
+    const paciente = await pacientes.buscarPorId(pool, req.session.usuario.id);
     res.render("admisiones/mis-turnos", {
       turnos: lista,
+      sinDni: !paciente || !paciente.dni,
       estados: ESTADOS,
       formatearFecha,
       success: req.query.success,
@@ -71,15 +75,24 @@ async function cancelarPropio(req, res, next) {
   }
 }
 
-// Agenda de turnos para los médicos (?estado=pendiente|atendido|cancelado|todos)
+// Agenda de turnos (?estado=solicitado|reservado|pendiente|atendido|cancelado|rechazado|todos).
+// Admisión entra viendo los pedidos por aprobar y ve todos; el médico ve solo los suyos, empezando por los confirmados
 async function agenda(req, res, next) {
   try {
-    const { filtro, turnos: lista } = await turnos.listarAgenda(pool, req.query.estado);
+    const esMedico = req.session.usuario.rol === 'medico';
+    const medicoId = esMedico ? req.session.usuario.id : null;
+    const { filtro, turnos: lista } = await turnos.listarAgenda(pool, req.query.estado, esMedico ? 'pendiente' : 'solicitado', medicoId);
     res.render("admisiones/agenda", {
       turnos: lista,
       filtro,
+      medicos: esMedico ? [] : await turnos.listarMedicos(pool),
+      paraAceptar: esMedico ? await turnos.contarParaAceptar(pool, medicoId) : 0,
+      puedeAtender: turnos.puedeAtender,
+      calcularEdad,
       estados: ESTADOS,
       formatearFecha,
+      aLocal: turnos.ahoraLocal,
+      minimoTurno: turnos.ahoraLocal(),
       success: req.query.success,
       error: req.query.error
     });
@@ -92,6 +105,60 @@ async function agenda(req, res, next) {
 function volverAgenda(req, res, mensaje) {
   const filtro = turnos.ESTADOS_AGENDA.includes(req.query.estado) ? req.query.estado : 'pendiente';
   res.redirect(`/turnos?estado=${filtro}&${mensaje}`);
+}
+
+// Admisión acepta el pedido con la fecha propuesta o con otra, y se lo reserva a un médico
+async function aceptar(req, res, next) {
+  const turnoId = Number(req.params.id);
+  if (!Number.isInteger(turnoId)) return volverAgenda(req, res, 'error=Turno inexistente');
+
+  let fechaTurno = null;
+  if (req.body.fecha_turno) {
+    const fecha = turnos.validarFecha(req.body.fecha_turno);
+    if (fecha.error) return volverAgenda(req, res, 'error=' + encodeURIComponent(fecha.error));
+    fechaTurno = fecha.fechaTurno;
+  }
+
+  try {
+    const medicoId = Number(req.body.medico_id) || null;
+    const resultado = await pool.enTransaccion(client =>
+      turnos.aceptarTurno(client, { turnoId, admisionId: req.session.usuario.id, medicoId, fechaTurno })
+    );
+    if (resultado.error) return volverAgenda(req, res, 'error=' + encodeURIComponent(resultado.error));
+    volverAgenda(req, res, 'success=turno_aceptado');
+  } catch (err) {
+    next(err);
+  }
+}
+
+// El médico acepta (confirmar) o devuelve a admisión un turno que le reservaron
+function respuestaMedico(accion, exito) {
+  return async (req, res, next) => {
+    const turnoId = Number(req.params.id);
+    if (!Number.isInteger(turnoId)) return volverAgenda(req, res, 'error=Turno inexistente');
+    try {
+      const hecho = await accion(pool, { turnoId, medicoId: req.session.usuario.id });
+      if (!hecho) return volverAgenda(req, res, 'error=Ese turno ya no está esperando tu respuesta');
+      volverAgenda(req, res, 'success=' + exito);
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+const confirmar = respuestaMedico(turnos.confirmarTurno, 'turno_confirmado');
+const devolver = respuestaMedico(turnos.devolverTurno, 'turno_devuelto');
+
+async function rechazar(req, res, next) {
+  const turnoId = Number(req.params.id);
+  if (!Number.isInteger(turnoId)) return volverAgenda(req, res, 'error=Turno inexistente');
+
+  try {
+    const rechazado = await turnos.rechazarTurno(pool, turnoId);
+    if (!rechazado) return volverAgenda(req, res, 'error=El turno ya no está esperando aprobación');
+    volverAgenda(req, res, 'success=turno_rechazado');
+  } catch (err) {
+    next(err);
+  }
 }
 
 // El médico de la sesión marca el turno como atendido
@@ -113,8 +180,9 @@ async function cancelar(req, res, next) {
   if (!Number.isInteger(turnoId)) return volverAgenda(req, res, 'error=Turno inexistente');
 
   try {
-    const cancelado = await turnos.cancelarTurnoMedico(pool, turnoId);
-    if (!cancelado) return volverAgenda(req, res, 'error=El turno ya no está pendiente');
+    const medicoId = req.session.usuario.rol === 'medico' ? req.session.usuario.id : null;
+    const cancelado = await turnos.cancelarTurnoMedico(pool, turnoId, medicoId);
+    if (!cancelado) return volverAgenda(req, res, 'error=El turno ya no se puede cancelar');
     volverAgenda(req, res, 'success=turno_cancelado');
   } catch (err) {
     next(err);
@@ -127,6 +195,10 @@ module.exports = {
   misTurnos,
   cancelarPropio,
   agenda,
+  aceptar,
+  confirmar,
+  devolver,
+  rechazar,
   atender,
   cancelar
 };

@@ -14,8 +14,14 @@ section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
         div(class="md:col-span-2")
           label.text-sm.font-semibold.block.mb-1(for="est-descripcion") Descripción *
           textarea#est-descripcion(name="descripcion" required rows="2" maxlength="2000" class="w-full border rounded px-2 py-1 text-black")
+          .flex.flex-wrap.gap-1
+            each lista, tipo in OPCIONES.ESTUDIOS
+              +atajos('est-descripcion', lista, 'sumar', tipo)
       button(type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded") Solicitar estudio
 
+  datalist#lista-resultados
+    each r in OPCIONES.RESULTADOS
+      option(value=r)
   if estudios.length
     .grid.gap-4
       each e in estudios
@@ -27,7 +33,7 @@ section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
           if activa && puede.estudios && e.estado === 'solicitado'
             .flex.flex-wrap.gap-3.mt-3
               form.flex.gap-2.flex-1(method="POST" action=`/estudios/${e.id}/resultado`)
-                input(type="text" name="resultado" required maxlength="2000" placeholder="Resultado del estudio" aria-label="Resultado del estudio" class="flex-1 border rounded px-2 py-1 text-black")
+                input(type="text" name="resultado" required maxlength="2000" placeholder="Resultado del estudio" aria-label="Resultado del estudio" list="lista-resultados" class="flex-1 border rounded px-2 py-1 text-black")
                 button(type="submit" class="bg-green-600 hover:bg-green-700 text-white font-semibold px-3 py-1 rounded") Cargar resultado
               form(method="POST" action=`/estudios/${e.id}/cancelar`)
                 button(type="submit" class="bg-red-600 hover:bg-red-700 text-white font-semibold px-3 py-1 rounded") Cancelar

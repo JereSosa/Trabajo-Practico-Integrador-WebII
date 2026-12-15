@@ -10,6 +10,21 @@ block contenido
       i.fas.fa-calendar-check.mr-2
       | Sacar turno
 
+  - const esperando = turnos.filter(t => t.estado === 'solicitado' || t.estado === 'reservado').length
+  - const confirmados = turnos.filter(t => t.estado === 'pendiente')
+  if sinDni
+    div(class="bg-yellow-100 text-yellow-900 border border-yellow-400 rounded px-4 py-3 mb-4" role="status")
+      i.fas.fa-id-card.mr-2
+      | Tu ficha está incompleta: falta tu DNI. Lo carga admisión, que puede pedírtelo antes de confirmar tu turno.
+  if esperando
+    div(class="bg-blue-100 text-blue-900 border border-blue-400 rounded px-4 py-3 mb-4" role="status")
+      i.fas.fa-hourglass-half.mr-2
+      | #{esperando === 1 ? 'Tenés 1 pedido de turno esperando' : 'Tenés ' + esperando + ' pedidos de turno esperando'} confirmación (de admisión y del médico). La fecha puede cambiar al confirmarse.
+  each t in confirmados
+    div(class="bg-green-100 text-green-900 border border-green-400 rounded px-4 py-3 mb-4" role="status")
+      i.fas.fa-check-circle.mr-2
+      | Turno confirmado: #{formatearFecha(t.fecha_turno)} (#{t.especialidad || 'sin especialidad'}). Acercate con tu DNI el día del turno.
+
   if turnos.length
     table.table-auto.w-full.text-sm.text-left.text-white.border
       thead
@@ -18,7 +33,7 @@ block contenido
           th.px-4.py-2 Especialidad
           th.px-4.py-2 Motivo
           th.px-4.py-2 Estado
-          th.px-4.py-2 Atendido por
+          th.px-4.py-2 Médico
           th.px-4.py-2 Acción
       tbody
         each t in turnos
@@ -27,22 +42,26 @@ block contenido
             td.px-4.py-2= t.especialidad || '–'
             td.px-4.py-2= t.motivo_turno
             td.px-4.py-2
-              if t.estado === 'pendiente'
+              if t.estado === 'solicitado' || t.estado === 'reservado'
+                span.bg-blue-500.text-white.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
+              else if t.estado === 'pendiente'
                 span.bg-yellow-500.text-gray-900.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
               else if t.estado === 'atendido'
                 span.bg-green-600.text-white.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
+              else if t.estado === 'rechazado'
+                span.bg-red-600.text-white.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
               else
                 span.bg-gray-500.text-white.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
             td.px-4.py-2
-              if t.estado === 'atendido'
+              if (t.estado === 'atendido' || t.estado === 'pendiente') && t.medico
                 | Dr. #{t.medico}
                 if t.medico_especialidad
                   span.text-gray-300  (#{t.medico_especialidad})
               else
                 | –
             td.px-4.py-2
-              if t.estado === 'pendiente'
+              if ['solicitado', 'reservado', 'pendiente'].includes(t.estado)
                 form(method="post" action=`/mis-turnos/${t.id}/cancelar` onsubmit="return confirm('¿Cancelar este turno?')")
                   button(type="submit" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-1 px-3 rounded") Cancelar
   else
-    p.text-white Todavía no sacaste ningún turno.
+    p.text-white Todavía no pediste ningún turno.

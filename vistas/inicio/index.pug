@@ -1,111 +1,87 @@
 extends ../layout
 
+//- Tarjeta de acceso: ícono, título, para qué sirve y, si hay algo pendiente, un globito con la cantidad
+mixin tarjeta(t)
+  a(href=t.href class=`relative flex items-start gap-4 rounded-xl p-5 text-left text-white shadow-lg transition-transform transform hover:-translate-y-1 focus:outline-none focus:ring-4 focus:ring-white ${t.color}`)
+    i(class=`fas ${t.icono} text-3xl mt-1 w-8 text-center` aria-hidden="true")
+    span
+      span.block.text-lg.font-bold= t.titulo
+      span.block.text-sm.text-gray-100= t.detalle
+    if t.globo
+      span(class="absolute -top-2 -right-2 bg-red-600 text-white text-sm font-bold rounded-full px-2 py-1 shadow" aria-hidden="true")= t.globo
+      span.sr-only= " (" + t.globoTexto + ")"
+
+mixin grupo(titulo, tarjetas)
+  if tarjetas.length
+    section.mb-8
+      h2.text-xl.font-bold.text-gray-200.mb-3= titulo
+      .grid.gap-5(class="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3")
+        each t in tarjetas
+          +tarjeta(t)
+
 block contenido
-  .text-center.mt-12
-    h1.text-5xl.font-bold.mb-12 Sistema HIS - Hospital Central
+  - const rol = usuario && usuario.rol
+  - const plural = (n, uno, varios) => n === 1 ? '1 ' + uno : n + ' ' + varios
+  .max-w-5xl.mx-auto.px-4.mt-8
+    h1.text-4xl.font-bold.text-center.mb-2 Sistema HIS - Hospital Central
+    if usuario
+      p.text-center.text-gray-300.mb-8 ¿Qué querés hacer hoy?
+
     if success == 'admitido'
       div(class="bg-green-600 text-white text-center py-2 px-4 rounded mb-6 font-semibold shadow")
-        | ✅ Paciente admitido con éxito    
-    div(class="flex flex-col md:flex-row items-center justify-center gap-6")
-      form(action="/proceso-ingreso" method="post")
-        input(type="hidden" name="motivo" value="cita")
-        button(
-          type="button"
-          onclick=usuario && usuario.rol === 'paciente' ? "window.location.href='/turno'" : "document.getElementById('login-modal').classList.remove('hidden'); document.getElementById('tab-paciente').click();"
-          class="bg-blue-500 hover:bg-blue-600 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
-        )
-          i.fas.fa-calendar-check.mr-2
-          | Sacar turno
+        | ✅ Paciente admitido con éxito
 
-      if usuario && usuario.rol == 'medico'
-        form(action="/proceso-ingreso" method="post")
-          input(type="hidden" name="motivo" value="derivacion")
-          button(
-            type="submit"
-            class="bg-green-500 hover:bg-green-600 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
-          )
-            i.fas.fa-user-md.mr-2
-            | Derivación Médica
+    if !usuario
+      .max-w-xl.mx-auto.mt-10.bg-gray-800.rounded-xl.shadow-lg.p-8.text-center
+        i.fas.fa-hospital-user.text-5xl.text-blue-300.mb-4(aria-hidden="true")
+        p.text-lg.mb-6 Los pacientes ingresan para pedir turnos y ver su historial; el personal del hospital, para trabajar.
+        button(type="button" onclick="document.getElementById('login-toggle').click()" class="bg-blue-500 hover:bg-blue-600 text-white font-semibold text-lg py-3 px-8 rounded-lg shadow")
+          i.fas.fa-sign-in-alt.mr-2(aria-hidden="true")
+          | Ingresar o registrarme
 
-    //- La emergencia la registra solo admisión (el servidor lo vuelve a validar)
-    if usuario && usuario.rol === 'admision'
-      div(class="mt-8 flex justify-center")
-        form(action="/emergencia" method="get" class="w-full")
-          button(
-            type="submit"
-            class="bg-red-600 hover:bg-red-700 text-white font-extrabold text-3xl py-6 px-12 rounded-2xl shadow-2xl transition-transform transform hover:scale-105 flex items-center gap-4 mx-auto"
-          )
-            i.fas.fa-ambulance
-            | EMERGENCIA
+    else if rol === 'paciente'
+      //- Avisos del paciente sobre sus turnos y su ficha
+      .max-w-3xl.mx-auto.mb-8.space-y-3
+        if avisos.sinDni
+          div(class="bg-yellow-100 text-yellow-900 border border-yellow-400 rounded px-4 py-3" role="status")
+            i.fas.fa-id-card.mr-2
+            | Tu ficha está incompleta: falta tu DNI. Lo carga admisión, que puede pedírtelo antes de confirmar tu turno.
+        if avisos.esperando
+          div(class="bg-blue-100 text-blue-900 border border-blue-400 rounded px-4 py-3" role="status")
+            i.fas.fa-hourglass-half.mr-2
+            | Tenés #{plural(avisos.esperando, 'pedido de turno esperando', 'pedidos de turno esperando')} la confirmación.
+        if avisos.confirmados
+          div(class="bg-green-100 text-green-900 border border-green-400 rounded px-4 py-3" role="status")
+            i.fas.fa-check-circle.mr-2
+            | Tenés #{plural(avisos.confirmados, 'turno confirmado', 'turnos confirmados')}. Acercate con tu DNI el día del turno.
+      +grupo('Mis turnos y mi salud', [
+        { href: '/turno', icono: 'fa-calendar-plus', titulo: 'Sacar turno', detalle: 'Pedí un turno con el motivo y la fecha que preferís', color: 'bg-blue-600 hover:bg-blue-700' },
+        { href: '/mis-turnos', icono: 'fa-calendar-alt', titulo: 'Mis turnos', detalle: 'Estado de tus pedidos y turnos confirmados', color: 'bg-blue-800 hover:bg-blue-900', globo: avisos.esperando, globoTexto: plural(avisos.esperando, 'pedido esperando aprobación', 'pedidos esperando aprobación') },
+        { href: '/mi-historial', icono: 'fa-notes-medical', titulo: 'Mi historial', detalle: 'Internaciones, altas y estudios', color: 'bg-purple-700 hover:bg-purple-800' },
+        { href: '/mi-perfil', icono: 'fa-user-circle', titulo: 'Mi perfil', detalle: 'Tus datos de contacto', color: 'bg-indigo-700 hover:bg-indigo-800' }
+      ])
 
-    if usuario && usuario.rol != 'paciente'
-        div(class="mt-12 flex flex-col md:flex-row items-center justify-center gap-6")
-          a(
-            href="/habitaciones"
-            class="bg-blue-700 hover:bg-blue-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
-          )
-            i.fas.fa-bed.mr-2
-            | #{usuario.rol === 'enfermero' ? 'Ver camas y fichas' : 'Ir a Habitaciones'}
+    else
+      //- La emergencia la registra solo admisión (el servidor lo vuelve a validar)
+      if rol === 'admision'
+        a(href="/emergencia" class="flex items-center justify-center gap-4 bg-red-600 hover:bg-red-700 text-white font-extrabold text-3xl py-5 rounded-2xl shadow-2xl mb-8 focus:outline-none focus:ring-4 focus:ring-white")
+          i.fas.fa-ambulance(aria-hidden="true")
+          | EMERGENCIA
 
-          if usuario.rol !== 'enfermero'
-            a(
-              href="/pacientes"
-              class="bg-green-700 hover:bg-green-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
-            )
-              i.fas.fa-user-injured.mr-2
-              | Ver Pacientes
+      - const atencion = []
+      - atencion.push({ href: '/habitaciones', icono: 'fa-bed', titulo: rol === 'enfermero' ? 'Camas y fichas' : 'Habitaciones', detalle: 'Camas, internados y fichas clínicas', color: 'bg-blue-700 hover:bg-blue-800' })
+      if rol === 'medico'
+        - atencion.push({ href: avisos.paraAceptar ? '/turnos?estado=reservado' : '/turnos', icono: 'fa-calendar-check', titulo: 'Mis turnos', detalle: 'Tu agenda y los turnos que admisión te reservó', color: 'bg-yellow-600 hover:bg-yellow-700', globo: avisos.paraAceptar, globoTexto: plural(avisos.paraAceptar, 'turno para aceptar', 'turnos para aceptar') })
+        - atencion.push({ href: '/pacientes', icono: 'fa-user-injured', titulo: 'Pacientes', detalle: 'Lista de pacientes y su ubicación', color: 'bg-green-700 hover:bg-green-800' })
+        - atencion.push({ href: '/historial', icono: 'fa-notes-medical', titulo: 'Historial clínico', detalle: 'Altas e internaciones anteriores', color: 'bg-purple-700 hover:bg-purple-800' })
+        - atencion.push({ href: '/derivacion', icono: 'fa-user-md', titulo: 'Derivación médica', detalle: 'Derivar un paciente a otra especialidad', color: 'bg-green-600 hover:bg-green-700' })
+      if rol === 'admision'
+        - atencion.push({ href: '/turnos', icono: 'fa-calendar-check', titulo: 'Agenda de turnos', detalle: 'Pedidos de los pacientes y turnos reservados', color: 'bg-yellow-600 hover:bg-yellow-700', globo: avisos.pedidos, globoTexto: plural(avisos.pedidos, 'pedido de turno por aprobar', 'pedidos de turno por aprobar') })
+        - atencion.push({ href: '/pacientes', icono: 'fa-user-injured', titulo: 'Pacientes', detalle: 'Datos personales y DNI', color: 'bg-green-700 hover:bg-green-800', globo: avisos.incompletos, globoTexto: plural(avisos.incompletos, 'paciente sin DNI', 'pacientes sin DNI') })
+      +grupo('Atención', atencion)
 
-          if usuario.rol !== 'enfermero'
-            a(
-              href="/admisiones"
-              class="bg-indigo-700 hover:bg-indigo-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
-            )
-              i.fas.fa-user-plus.mr-2
-              | Admisión de Pacientes
-
-          if usuario.rol === 'medico'
-            a(
-              href="/historial"
-              class="bg-teal-700 hover:bg-teal-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
-            )
-              i.fas.fa-notes-medical.mr-2
-              | Historial clínico
-
-          if usuario.rol !== 'enfermero'
-            a(
-              href="/turnos"
-              class="bg-yellow-600 hover:bg-yellow-700 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
-            )
-              i.fas.fa-calendar-check.mr-2
-              | Agenda de turnos
-
-          if usuario.rol === 'admision'
-            a(
-              href="/alas"
-              class="bg-pink-700 hover:bg-pink-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
-            )
-              i.fas.fa-hospital.mr-2
-              | Administrar alas
-    else if usuario && usuario.rol == 'paciente'
-        div(class="mt-12 flex flex-col md:flex-row items-center justify-center gap-6")
-          a(
-            href="/mis-turnos"
-            class="bg-blue-700 hover:bg-blue-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
-          )
-            i.fas.fa-calendar-alt.mr-2
-            | Mis turnos
-
-          a(
-            href="/mi-historial"
-            class="bg-teal-700 hover:bg-teal-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
-          )
-            i.fas.fa-notes-medical.mr-2
-            | Mi historial
-
-          a(
-            href="/mi-perfil"
-            class="bg-indigo-700 hover:bg-indigo-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
-          )
-            i.fas.fa-user-circle.mr-2
-            | Mi perfil
-
+      if rol === 'admision'
+        +grupo('Gestión del hospital', [
+          { href: '/admisiones', icono: 'fa-user-plus', titulo: 'Admisión de pacientes', detalle: 'Internar un paciente en una cama', color: 'bg-indigo-700 hover:bg-indigo-800' },
+          { href: '/alas', icono: 'fa-hospital', titulo: 'Administrar alas', detalle: 'Alas, habitaciones y camas', color: 'bg-pink-700 hover:bg-pink-800' }
+        ])

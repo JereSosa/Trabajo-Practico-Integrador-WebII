@@ -4,14 +4,27 @@ block titulo
   h1.text-3xl.font-bold.mb-6.text-white Agenda de turnos
 
 block contenido
+  - const esAdmision = usuario.rol === 'admision'
+  - const pestanas = esAdmision ? { solicitado: 'Por aprobar', reservado: 'Esperando al médico', pendiente: 'Confirmados', atendido: 'Atendidos', cancelado: 'Cancelados', rechazado: 'Rechazados', todos: 'Todos' } : { reservado: 'Para aceptar', pendiente: 'Confirmados', atendido: 'Atendidos', cancelado: 'Cancelados', todos: 'Todos' }
   a(href="/inicio" class="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded mb-6 inline-block") ← Volver al inicio
 
   nav.flex.flex-wrap.gap-2.mb-6(aria-label="Filtrar por estado")
-    each etiqueta, clave in { pendiente: 'Pendientes', atendido: 'Atendidos', cancelado: 'Cancelados', todos: 'Todos' }
+    each etiqueta, clave in pestanas
       a(
         href=`/turnos?estado=${clave}`
         class=(filtro === clave ? 'bg-blue-500 text-white' : 'bg-gray-700 text-gray-200 hover:bg-gray-600') + ' font-semibold py-1 px-4 rounded'
-      )= etiqueta
+      )
+        = etiqueta
+        if clave === 'reservado' && paraAceptar
+          span.ml-2.bg-red-600.text-white.text-xs.font-bold.px-2.rounded-full= paraAceptar
+
+  if paraAceptar && filtro !== 'reservado'
+    a(href="/turnos?estado=reservado" class="block bg-blue-100 text-blue-900 border border-blue-400 rounded px-4 py-3 mb-4 hover:bg-blue-200")
+      i.fas.fa-bell.mr-2
+      | #{paraAceptar === 1 ? 'Admisión te reservó 1 turno' : 'Admisión te reservó ' + paraAceptar + ' turnos'}: revisalos y aceptalos.
+
+  if filtro === 'solicitado' && esAdmision
+    p.text-gray-300.mb-4 Pedidos de los pacientes. Elegí la fecha (la que propusieron u otra) y el médico que lo va a atender: el turno queda confirmado cuando el médico lo acepta. Sin DNI no se puede dar un turno.
 
   if turnos.length
     table.table-auto.w-full.text-sm.text-left.text-white.border
@@ -19,32 +32,76 @@ block contenido
         tr.bg-gray-700
           th.px-4.py-2 Fecha y hora
           th.px-4.py-2 Paciente
-          th.px-4.py-2 DNI
           th.px-4.py-2 Especialidad
           th.px-4.py-2 Motivo
           th.px-4.py-2 Estado
           th.px-4.py-2 Acciones
       tbody
         each t in turnos
-          tr.border-t
+          tr.border-t.align-top
             td.px-4.py-2= formatearFecha(t.fecha_turno)
-            td.px-4.py-2= t.paciente
-            td.px-4.py-2= t.dni || '–'
+            td.px-4.py-2
+              span.font-semibold= t.paciente
+              span.block.text-xs.text-gray-300
+                | DNI: 
+                if t.dni
+                  = t.dni
+                else
+                  span.bg-red-600.text-white.font-bold.px-1.rounded.whitespace-nowrap Falta DNI
+              if !esAdmision
+                - const edad = calcularEdad(t.fecha_nacimiento)
+                span.block.text-xs.text-gray-300= [edad != null ? edad + ' años' : null, t.sexo === 'F' ? 'Femenino' : t.sexo === 'M' ? 'Masculino' : null, t.obra_social, t.tipo_sangre ? 'Sangre ' + t.tipo_sangre : null].filter(Boolean).join(' · ')
+                if t.alergias
+                  span.block.text-xs.text-red-300 Alergias: #{t.alergias}
+                if t.motivo_derivacion
+                  span.block.text-xs.text-yellow-200 Derivación#{t.especialidad_derivacion ? ' (' + t.especialidad_derivacion + ')' : ''}: #{t.motivo_derivacion}
             td.px-4.py-2= t.especialidad || '–'
             td.px-4.py-2= t.motivo_turno
             td.px-4.py-2
-              if t.estado === 'pendiente'
+              if t.estado === 'solicitado' || t.estado === 'reservado'
+                span.bg-blue-500.text-white.text-xs.font-bold.px-2.py-1.rounded.whitespace-nowrap= estados[t.estado]
+              else if t.estado === 'pendiente'
                 span.bg-yellow-500.text-gray-900.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
               else if t.estado === 'atendido'
                 span.bg-green-600.text-white.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
-                if t.medico
-                  span.block.text-xs.text-gray-300.mt-1 Dr. #{t.medico}
+              else if t.estado === 'rechazado'
+                span.bg-red-600.text-white.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
               else
                 span.bg-gray-500.text-white.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
+              if t.medico && t.estado !== 'solicitado'
+                span.block.text-xs.text-gray-300.mt-1 Dr. #{t.medico}
             td.px-4.py-2
-              if t.estado === 'pendiente'
+              if t.estado === 'solicitado' && esAdmision
+                - const aptos = medicos.filter(m => puedeAtender(m.especialidad, t.especialidad))
+                .flex.flex-col.gap-2
+                  if !t.dni
+                    a(href=`/pacientes/${t.paciente_id}/editar` class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-1 px-3 rounded text-center") Cargar DNI
+                  else if !aptos.length
+                    span.text-yellow-300 No hay médicos de #{t.especialidad}
+                  else
+                    form.flex.flex-col.gap-2(method="post" action=`/turnos/${t.id}/aceptar?estado=${filtro}`)
+                      label.sr-only(for=`fecha-${t.id}`) Fecha del turno
+                      input(id=`fecha-${t.id}` type="datetime-local" name="fecha_turno" required value=aLocal(t.fecha_turno) min=minimoTurno class="p-1 rounded text-gray-900")
+                      label.sr-only(for=`medico-${t.id}`) Médico
+                      select(id=`medico-${t.id}` name="medico_id" required class="p-1 rounded text-gray-900")
+                        if aptos.length > 1
+                          option(value="" disabled selected) Elegí el médico…
+                        each m in aptos
+                          option(value=m.id)= `${m.nombre} (${m.especialidad || 'sin especialidad'})`
+                      button(type="submit" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-1 px-3 rounded") Reservar
+                  form(method="post" action=`/turnos/${t.id}/rechazar?estado=${filtro}` onsubmit="return confirm('¿Rechazar este pedido de turno?')")
+                    button(type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-1 px-3 rounded") Rechazar
+              else if t.estado === 'solicitado'
+                span.text-gray-300 Esperando a admisión
+              else if t.estado === 'reservado' && !esAdmision
                 .flex.gap-2
-                  if usuario.rol === 'medico'
+                  form(method="post" action=`/turnos/${t.id}/confirmar?estado=${filtro}`)
+                    button(type="submit" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-1 px-3 rounded") Aceptar
+                  form(method="post" action=`/turnos/${t.id}/devolver?estado=${filtro}` onsubmit="return confirm('¿Devolver este turno a admisión?')")
+                    button(type="submit" class="bg-gray-600 hover:bg-gray-500 text-white font-semibold py-1 px-3 rounded") Devolver
+              else if t.estado === 'reservado' || t.estado === 'pendiente'
+                .flex.gap-2
+                  if t.estado === 'pendiente' && !esAdmision
                     form(method="post" action=`/turnos/${t.id}/atender?estado=${filtro}`)
                       button(type="submit" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-1 px-3 rounded") Atender
                   form(method="post" action=`/turnos/${t.id}/cancelar?estado=${filtro}` onsubmit="return confirm('¿Cancelar este turno?')")

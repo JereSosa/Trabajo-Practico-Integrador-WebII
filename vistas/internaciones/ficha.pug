@@ -3,6 +3,8 @@ extends ../layout
 block titulo
   h1.text-3xl.font-bold.mb-6.text-white Ficha de internación
 
+include ../_carga-rapida
+
 mixin dato(etiqueta, valor)
   div
     dt.text-xs.uppercase.text-gray-400= etiqueta
@@ -121,3 +123,4 @@ block contenido
   include _medica
   include _estudios
   include _medicacion
+  +cargaRapidaScript()

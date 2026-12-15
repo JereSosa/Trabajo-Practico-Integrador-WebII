@@ -1,5 +1,7 @@
 extends ../layout
 
+include ../_carga-rapida
+
 block contenido
   header.flex.items-center.justify-center.px-6.py-4.bg-gray-800.shadow-md.mb-8.relative
     button#menu-btn.absolute.left-6.text-3xl.text-white(type="button" aria-label="Abrir menú")
@@ -118,13 +120,19 @@ block contenido
           option(value="derivacion_externa") Derivación a otro centro
           option(value="fallecimiento") Fallecimiento
         label.text-sm.font-semibold(for="alta-diagnostico") Diagnóstico final
-        textarea#alta-diagnostico(name="diagnostico_final" required rows="2" class="w-full border rounded px-2 py-1 mb-3 text-black")
+        textarea#alta-diagnostico(name="diagnostico_final" required rows="2" class="w-full border rounded px-2 py-1 text-black")
+        .mb-3
+          +atajos('alta-diagnostico', OPCIONES.MEDICA.diagnosticos, 'sumar')
         label.text-sm.font-semibold(for="alta-indicaciones") Indicaciones
-        textarea#alta-indicaciones(name="indicaciones" rows="2" class="w-full border rounded px-2 py-1 mb-3 text-black")
+        textarea#alta-indicaciones(name="indicaciones" rows="2" class="w-full border rounded px-2 py-1 text-black")
+        .mb-3
+          +atajos('alta-indicaciones', OPCIONES.ALTA.indicaciones, 'sumar')
         label.text-sm.font-semibold(for="alta-receta") Receta
         textarea#alta-receta(name="receta" rows="2" class="w-full border rounded px-2 py-1 mb-3 text-black")
         label.text-sm.font-semibold(for="alta-seguimiento") Seguimiento
-        textarea#alta-seguimiento(name="seguimiento" rows="2" class="w-full border rounded px-2 py-1 mb-4 text-black")
+        textarea#alta-seguimiento(name="seguimiento" rows="2" class="w-full border rounded px-2 py-1 text-black")
+        .mb-4
+          +atajos('alta-seguimiento', OPCIONES.ALTA.seguimiento, 'sumar')
         div.flex.justify-between
           button(type="submit" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded") Confirmar alta
           button#alta-cancelar(type="button" class="text-gray-600 hover:underline") Cancelar
@@ -358,3 +366,5 @@ block contenido
         return edad;
       }
     });
+
+  +cargaRapidaScript()

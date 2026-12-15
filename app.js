@@ -21,6 +21,12 @@ app.locals.jsonSeguro = (v) => JSON.stringify(v)
   .replace(/\u2028/g, '\\u2028')
   .replace(/\u2029/g, '\\u2029');
 
+// Lista de especialidades para los formularios (registro del personal, turnos)
+app.locals.ESPECIALIDADES = require('./utilidades/etiquetas').ESPECIALIDADES;
+
+// Valores frecuentes para la carga rápida de la ficha clínica
+app.locals.OPCIONES = require('./utilidades/opciones');
+
 // Configuración de sesión (guardada en PostgreSQL para que funcione en Vercel)
 const enVercel = Boolean(process.env.VERCEL);
 app.set('trust proxy', 1);

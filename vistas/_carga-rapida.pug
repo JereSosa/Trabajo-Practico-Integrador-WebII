@@ -1,0 +1,105 @@
+//- Atajos de carga rápida (valores en utilidades/opciones.js). Son botones que completan el campo:
+//- "poner" reemplaza el valor, "sumar" agrega o quita la frase, "presion" completa sistólica y diastólica,
+//- "medicamento" completa dosis, vía y frecuencia. El campo siempre acepta cualquier otro valor a mano.
+mixin atajos(destino, valores, modo, tipo)
+  .flex.flex-wrap.gap-1.mt-1(role="group" aria-label="Valores frecuentes")
+    each v in valores
+      - const valor = typeof v === 'object' ? v.nombre : v
+      button.atajo(type="button" data-destino=destino data-valor=valor data-modo=modo || 'poner' data-tipo=tipo aria-pressed=(modo === 'sumar' ? 'false' : undefined) class="text-xs bg-gray-600 hover:bg-gray-500 text-white rounded-full px-2 py-1")= valor
+
+//- Etiqueta que muestra en qué rango cae un signo vital (la calcula el script)
+mixin rango(id)
+  span.rango.ml-1.text-xs.font-bold(id=`rango-${id}` aria-live="polite")
+
+mixin cargaRapidaScript()
+  script.
+    {
+      const MEDICAMENTOS = !{jsonSeguro(OPCIONES.MEDICAMENTOS)};
+      const $ = (id) => document.getElementById(id);
+      const partes = (texto) => texto.split(/,\s*/).map(p => p.trim()).filter(Boolean);
+      const avisar = (campo) => campo && campo.dispatchEvent(new Event('input', { bubbles: true }));
+
+      // Marca como apretados los atajos "sumar" cuya frase ya está en el campo
+      function marcar(campo) {
+        const hay = partes(campo.value);
+        document.querySelectorAll(`.atajo[data-modo="sumar"][data-destino="${campo.id}"]`).forEach(b => {
+          const si = hay.includes(b.dataset.valor);
+          b.setAttribute('aria-pressed', si);
+          b.classList.toggle('bg-blue-600', si);
+          b.classList.toggle('bg-gray-600', !si);
+        });
+      }
+
+      function completarMedicamento(nombre) {
+        const m = MEDICAMENTOS.find(x => x.nombre.toLowerCase() === nombre.trim().toLowerCase());
+        if (!m) return;
+        $('medic-dosis').value = m.dosis;
+        $('medic-via').value = m.via;
+        $('medic-frecuencia').value = m.frecuencia;
+      }
+
+      document.addEventListener('click', (e) => {
+        const b = e.target.closest('.atajo');
+        if (!b) return;
+        const campo = $(b.dataset.destino);
+        if (!campo) return;
+        const valor = b.dataset.valor;
+        if (b.dataset.modo === 'sumar') {
+          const hay = partes(campo.value);
+          campo.value = (hay.includes(valor) ? hay.filter(p => p !== valor) : hay.concat(valor)).join(', ');
+        } else if (b.dataset.modo === 'presion') {
+          const [s, d] = valor.split('/');
+          $('enf-sistolica').value = s;
+          $('enf-diastolica').value = d;
+          avisar($('enf-diastolica'));
+        } else {
+          campo.value = valor;
+          if (b.dataset.modo === 'medicamento') completarMedicamento(valor);
+        }
+        avisar(campo);
+        campo.focus();
+      });
+
+      // Rangos de referencia para adultos (presión: clasificación europea, la que usa la Sociedad Argentina de
+      // Hipertensión Arterial). Solo orientan: lo que se guarda es el valor exacto
+      const tono = { Óptima: 'text-green-400', Normal: 'text-green-400', 'Normal alta': 'text-yellow-300', Febrícula: 'text-yellow-300', Baja: 'text-yellow-300' };
+      const RANGOS = {
+        pa: () => {
+          const s = Number($('enf-sistolica').value), d = Number($('enf-diastolica').value);
+          if (!s || !d) return '';
+          if (s >= 180 || d >= 110) return 'Muy alta';
+          if (s >= 140 || d >= 90) return 'Alta';
+          if (s < 90 || d < 60) return 'Baja';
+          if (s >= 130 || d >= 85) return 'Normal alta';
+          if (s >= 120 || d >= 80) return 'Normal';
+          return 'Óptima';
+        },
+        fc: (v) => v < 60 ? 'Baja' : v > 100 ? 'Alta' : 'Normal',
+        fr: (v) => v < 12 ? 'Baja' : v > 20 ? 'Alta' : 'Normal',
+        temperatura: (v) => v < 35 ? 'Hipotermia' : v < 37.5 ? 'Normal' : v < 38 ? 'Febrícula' : 'Fiebre',
+        saturacion: (v) => v >= 95 ? 'Normal' : v >= 90 ? 'Baja' : 'Muy baja'
+      };
+      function actualizarRango(clave) {
+        const etiqueta = $('rango-' + clave);
+        if (!etiqueta) return;
+        const campo = $('enf-' + clave);
+        const texto = clave === 'pa' ? RANGOS.pa() : (campo && campo.value !== '' ? RANGOS[clave](Number(campo.value)) : '');
+        etiqueta.textContent = texto ? '· ' + texto : '';
+        etiqueta.className = 'rango ml-1 text-xs font-bold ' + (tono[texto] || 'text-red-400');
+      }
+
+      document.addEventListener('input', (e) => {
+        const id = e.target.id || '';
+        if (e.target.matches('textarea')) marcar(e.target);
+        if (id === 'enf-sistolica' || id === 'enf-diastolica') actualizarRango('pa');
+        else if (id.startsWith('enf-')) actualizarRango(id.slice(4));
+        if (id === 'medic-nombre') completarMedicamento(e.target.value);
+      });
+
+      // Los estudios sugeridos dependen del tipo elegido
+      const tipo = $('est-tipo');
+      const filtrarEstudios = () => document.querySelectorAll('.atajo[data-tipo]').forEach(b => {
+        b.classList.toggle('hidden', b.dataset.tipo !== tipo.value);
+      });
+      if (tipo) { tipo.addEventListener('change', filtrarEstudios); filtrarEstudios(); }
+    }

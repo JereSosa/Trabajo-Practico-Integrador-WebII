@@ -16,4 +16,12 @@ const ORIGENES = {
 
 const ESTADOS_INTERNACION = { activa: 'Internado', alta: 'Alta', cancelada: 'Cancelada' };
 
-module.exports = { TIPOS_ALTA, ORIGENES, ESTADOS_INTERNACION };
+// Una sola lista para el personal y los turnos: así se sabe qué médico puede atender cada turno.
+// Clínica médica y "Otra" los puede atender cualquier médico
+const ESPECIALIDADES = [
+  'Clínica médica', 'Cardiología', 'Traumatología', 'Pediatría', 'Ginecología y obstetricia',
+  'Cirugía general', 'Neumonología', 'Urología', 'Otra'
+];
+const PARA_TODOS = ['Clínica médica', 'Otra'];
+
+module.exports = { TIPOS_ALTA, ORIGENES, ESTADOS_INTERNACION, ESPECIALIDADES, PARA_TODOS };

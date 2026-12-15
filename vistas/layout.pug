@@ -113,7 +113,7 @@ html(lang="es")
           | Internación cancelada. La cama quedó liberada.
       else if success == 'turno'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
-          | Turno solicitado con éxito.
+          | Pedido de turno enviado. Admisión tiene que aceptarlo.
       else if success == 'perfil'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Datos de contacto actualizados.
@@ -147,6 +147,18 @@ html(lang="es")
       else if success == 'turno_cancelado'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Turno cancelado.
+      else if success == 'turno_aceptado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Turno reservado: falta que el médico lo acepte.
+      else if success == 'turno_rechazado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Pedido de turno rechazado.
+      else if success == 'turno_confirmado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Turno aceptado: ya figura en tu agenda.
+      else if success == 'turno_devuelto'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Turno devuelto a admisión para que lo reasigne.
       else if error == 'acceso_denegado'
         div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | No tiene permiso para entrar a esa sección.
@@ -244,7 +256,10 @@ html(lang="es")
           input(type="password" id="rs-password" name="password" required class="w-full border p-2 rounded")
           div#rs-bloque-especialidad
             label.block.mb-1(for="rs-especialidad") Especialidad (solo médicos):
-            input(type="text" id="rs-especialidad" name="especialidad" required class="w-full border p-2 rounded")
+            select(id="rs-especialidad" name="especialidad" required class="w-full border p-2 rounded")
+              option(value="" disabled selected) Seleccioná…
+              each e in ESPECIALIDADES
+                option(value=e)= e
           label.block.mb-1(for="rs-codigo_registro") Código de registro:
           input(type="password" id="rs-codigo_registro" name="codigo_registro" required class="w-full border p-2 rounded")
           button(type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded")

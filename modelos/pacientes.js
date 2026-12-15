@@ -2,6 +2,7 @@
 // Las funciones reciben un `client` (o el pool) para poder probarlas dentro de una transacción.
 
 const TELEFONO = /^[0-9\-+ ]{8,20}$/;
+const DNI = /^\d{7,8}$/;
 
 const texto = (v) => (typeof v === 'string' ? v.trim() : '');
 
@@ -24,6 +25,7 @@ function validarContacto({ telefono, direccion, contacto_emergencia, obra_social
 async function listar(client) {
   const { rows } = await client.query(`
     SELECT p.id, p.nombre, p.telefono, p.es_nn, p.dni,
+           (p.dni IS NULL AND NOT p.es_nn) AS incompleto,
            m.nombre AS medico_derivante,
            COALESCE(
              (SELECT motivo FROM internaciones WHERE paciente_id = p.id AND estado = 'activa' ORDER BY fecha_ingreso DESC LIMIT 1),
@@ -40,7 +42,7 @@ async function listar(client) {
     LEFT JOIN habitaciones h ON h.id = c.habitacion_id
     LEFT JOIN alas a ON a.id = h.ala_id
     GROUP BY p.id, m.nombre, c.id, h.nombre, a.nombre
-    ORDER BY p.id;
+    ORDER BY (p.dni IS NULL AND NOT p.es_nn) DESC, p.id;
   `);
   return rows;
 }
@@ -103,6 +105,12 @@ async function registrar(client, { nombre, email, hash, telefono, sexo }) {
   );
 }
 
+// Pacientes incompletos: se registraron solos y admisión todavía no cargó su DNI (los NN tienen su propio flujo)
+async function contarIncompletos(client) {
+  const { rows } = await client.query('SELECT count(*)::int AS n FROM pacientes WHERE dni IS NULL AND NOT es_nn');
+  return rows[0].n;
+}
+
 async function listarNombres(client) {
   const { rows } = await client.query('SELECT id, nombre FROM pacientes ORDER BY nombre');
   return rows;
@@ -124,29 +132,30 @@ async function listarSinCama(client) {
 // Convierte cadenas vacías en null para usarlas con COALESCE
 const vacioANull = (v) => (typeof v === 'string' && v.trim() === '' ? null : v);
 
-// Completa solo los datos que le faltan al paciente: no pisa los que ya tiene
+// Completa solo los datos que le faltan al paciente: no pisa los que ya tiene.
+// El DNI no está acá: lo carga admisión cuando lo verifica
 async function completarDatos(client, pacienteId, datos) {
   await client.query(
     `UPDATE pacientes SET
-       dni = COALESCE(dni, $1),
-       tipo_sangre = COALESCE(tipo_sangre, $2),
-       direccion = COALESCE(direccion, $3),
-       contacto_emergencia = COALESCE(contacto_emergencia, $4),
-       fecha_nacimiento = COALESCE(fecha_nacimiento, $5),
-       obra_social = COALESCE(obra_social, $6),
-       telefono = COALESCE(telefono, $7),
-       sexo = COALESCE(sexo, $8)
-     WHERE id = $9`,
+       tipo_sangre = COALESCE(tipo_sangre, $1),
+       direccion = COALESCE(direccion, $2),
+       contacto_emergencia = COALESCE(contacto_emergencia, $3),
+       fecha_nacimiento = COALESCE(fecha_nacimiento, $4),
+       obra_social = COALESCE(obra_social, $5),
+       telefono = COALESCE(telefono, $6),
+       sexo = COALESCE(sexo, $7)
+     WHERE id = $8`,
     [
-      datos.dni, datos.tipo_sangre, datos.direccion, datos.contacto_emergencia,
+      datos.tipo_sangre, datos.direccion, datos.contacto_emergencia,
       datos.fecha_nacimiento, datos.obra_social, datos.telefono, datos.sexo
     ].map(vacioANull).concat(pacienteId)
   );
 }
 
-// Valida la edición que hace admisión. Devuelve { error } o { nombre, telefono, medicoId, motivo }
-function validarEdicion({ nombre, telefono, medico_id, motivo_derivacion }) {
-  const datos = { nombre: texto(nombre), telefono: texto(telefono) || null, medicoId: null, motivo: texto(motivo_derivacion) };
+// Valida la edición que hace admisión. Devuelve { error } o { nombre, telefono, dni, medicoId, motivo }.
+// El DNI vacío no borra el que ya tiene el paciente; su formato se revisa al guardarlo, solo si cambia
+function validarEdicion({ nombre, telefono, dni, medico_id, motivo_derivacion }) {
+  const datos = { nombre: texto(nombre), telefono: texto(telefono) || null, dni: texto(dni).replace(/\./g, '') || null, medicoId: null, motivo: texto(motivo_derivacion) };
 
   if (datos.nombre.length < 2) return { error: 'El nombre es obligatorio.' };
   if (datos.nombre.length > 100) return { error: 'El nombre admite hasta 100 caracteres.' };
@@ -166,11 +175,19 @@ async function actualizarPaciente(client, pacienteId, datos) {
     if (!medico.rowCount) return { error: 'El médico seleccionado no es válido.' };
   }
 
-  const { rowCount } = await client.query(
-    'UPDATE pacientes SET nombre = $1, telefono = $2 WHERE id = $3',
-    [datos.nombre, datos.telefono, pacienteId]
+  const actual = await client.query('SELECT dni FROM pacientes WHERE id = $1 FOR UPDATE', [pacienteId]);
+  if (!actual.rowCount) return { noExiste: true };
+  if (datos.dni === actual.rows[0].dni) datos = { ...datos, dni: null };
+  if (datos.dni && !DNI.test(datos.dni)) return { error: 'El DNI debe tener 7 u 8 números.' };
+  if (datos.dni) {
+    const otro = await client.query('SELECT 1 FROM pacientes WHERE dni = $1 AND id <> $2', [datos.dni, pacienteId]);
+    if (otro.rowCount) return { error: 'Ese DNI ya está cargado en otro paciente.' };
+  }
+
+  await client.query(
+    'UPDATE pacientes SET nombre = $1, telefono = $2, dni = COALESCE($3, dni) WHERE id = $4',
+    [datos.nombre, datos.telefono, datos.dni, pacienteId]
   );
-  if (!rowCount) return { noExiste: true };
 
   if (datos.medicoId) {
     const derivacion = await client.query(
@@ -293,6 +310,6 @@ async function obtenerHistorial(client, pacienteId) {
 }
 
 module.exports = {
-  listar, buscarParaEditar, eliminar, buscarPorId, buscarPorEmail, existeEmail, registrar, listarNombres, listarSinCama, completarDatos, validarEdicion, actualizarPaciente,
+  listar, buscarParaEditar, eliminar, buscarPorId, buscarPorEmail, existeEmail, registrar, listarNombres, contarIncompletos, listarSinCama, completarDatos, validarEdicion, actualizarPaciente,
   validarContacto, actualizarContacto, obtenerPerfil, obtenerHistorial
 };

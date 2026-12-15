@@ -1,11 +1,11 @@
 const express = require('express');
-const { medicoOAdmision } = require('../middlewares/auth');
+const { soloAdmision } = require('../middlewares/auth');
 const admisiones = require('../controladores/admisiones');
 
 const router = express.Router();
 
-// Admisión de pacientes
-router.get('/admisiones', medicoOAdmision, admisiones.formulario);
-router.post('/admisiones', medicoOAdmision, admisiones.admitir);
+// Admisión de pacientes: es tarea de admisión (el médico recibe los turnos que le reservan)
+router.get('/admisiones', soloAdmision, admisiones.formulario);
+router.post('/admisiones', soloAdmision, admisiones.admitir);
 
 module.exports = router;
