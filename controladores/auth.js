@@ -4,6 +4,7 @@ const { ROLES_PERSONAL } = require('../middlewares/auth');
 const pacientes = require('../modelos/pacientes');
 const personal = require('../modelos/personal');
 const turnos = require('../modelos/turnos');
+const { ESPECIALIDADES } = require('../utilidades/etiquetas');
 
 // Inicia sesión regenerando el id (evita fijación de sesión) y redirige al guardar
 function iniciarSesion(req, res, usuario, destino) {
@@ -92,7 +93,7 @@ async function registrarPersonal(req, res) {
   const { nombre, usuario, email, password, codigo_registro } = req.body;
   const rol = ROLES_PERSONAL.includes(req.body.rol) ? req.body.rol : null;
   // La especialidad solo corresponde a los médicos
-  const especialidad = rol === 'medico' ? (req.body.especialidad || '').trim() : null;
+  const especialidad = rol === 'medico' ? req.body.especialidad : null;
   const CODIGO_CORRECTO = process.env.CODIGO_REGISTRO_STAFF || 'SOYMEDICO2024';
 
   if (!/^[A-Za-zÁÉÍÓÚáéíóúÑñ ]{2,60}$/.test(nombre))
@@ -103,7 +104,7 @@ async function registrarPersonal(req, res) {
     return res.redirect('/inicio?error=Usuario inválido');
   if (!rol)
     return res.redirect('/inicio?error=Rol inválido');
-  if (rol === 'medico' && !/^[A-Za-zÁÉÍÓÚáéíóúÑñ ]{2,60}$/.test(especialidad))
+  if (rol === 'medico' && !ESPECIALIDADES.includes(especialidad))
     return res.redirect('/inicio?error=Especialidad inválida');
 
   if (codigo_registro !== CODIGO_CORRECTO) {

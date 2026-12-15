@@ -250,7 +250,10 @@ html(lang="es")
           input(type="password" id="rs-password" name="password" required class="w-full border p-2 rounded")
           div#rs-bloque-especialidad
             label.block.mb-1(for="rs-especialidad") Especialidad (solo médicos):
-            input(type="text" id="rs-especialidad" name="especialidad" required class="w-full border p-2 rounded")
+            select(id="rs-especialidad" name="especialidad" required class="w-full border p-2 rounded")
+              option(value="" disabled selected) Seleccioná…
+              each e in ESPECIALIDADES
+                option(value=e)= e
           label.block.mb-1(for="rs-codigo_registro") Código de registro:
           input(type="password" id="rs-codigo_registro" name="codigo_registro" required class="w-full border p-2 rounded")
           button(type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded")

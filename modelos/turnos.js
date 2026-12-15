@@ -1,10 +1,7 @@
 // Lógica de turnos: validación, alta, listado y cancelación.
 // Las funciones que tocan la base reciben un `client` (o el pool) para poder probarlas dentro de una transacción.
 
-const ESPECIALIDADES = [
-  'Clínica médica', 'Cardiología', 'Traumatología', 'Pediatría',
-  'Ginecología', 'Cirugía general', 'Otra'
-];
+const { ESPECIALIDADES, PARA_TODOS } = require('../utilidades/etiquetas');
 
 const ZONA = 'America/Argentina/Buenos_Aires';
 const OFFSET_ZONA = '-03:00'; // Argentina no usa horario de verano
