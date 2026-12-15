@@ -4,17 +4,21 @@ section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
 
   if activa && puede.medica
     form.mb-6.border.border-gray-600.rounded.p-4(method="POST" action=`/internaciones/${f.id}/evaluacion-medica`)
-      h3.font-semibold.mb-3 Nueva evaluación médica
+      h3.font-semibold.mb-1 Nueva evaluación médica
+      p.text-xs.text-gray-400.mb-3 Tocá las opciones frecuentes para sumarlas (otro toque las quita) y completá a mano lo particular.
       .grid.gap-4.mb-4(class="grid-cols-1 md:grid-cols-3")
         div
           label.text-sm.font-semibold.block.mb-1(for="med-diagnostico") Diagnóstico *
           textarea#med-diagnostico(name="diagnostico" required rows="3" maxlength="2000" class="w-full border rounded px-2 py-1 text-black")
+          +atajos('med-diagnostico', OPCIONES.MEDICA.diagnosticos, 'sumar')
         div
           label.text-sm.font-semibold.block.mb-1(for="med-plan") Plan de tratamiento
           textarea#med-plan(name="plan_tratamiento" rows="3" maxlength="2000" class="w-full border rounded px-2 py-1 text-black")
+          +atajos('med-plan', OPCIONES.MEDICA.planes, 'sumar')
         div
           label.text-sm.font-semibold.block.mb-1(for="med-observaciones") Observaciones (control del dolor, ajustes)
           textarea#med-observaciones(name="observaciones" rows="3" maxlength="2000" class="w-full border rounded px-2 py-1 text-black")
+          +atajos('med-observaciones', OPCIONES.MEDICA.observaciones, 'sumar')
       button(type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded") Registrar evaluación
 
   if evaluacionesMedicas.length

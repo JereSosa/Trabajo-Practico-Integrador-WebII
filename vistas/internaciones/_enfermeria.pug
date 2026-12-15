@@ -5,36 +5,51 @@ section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
   if activa && puede.enfermeria
     form.mb-6.border.border-gray-600.rounded.p-4(method="POST" action=`/internaciones/${f.id}/enfermeria`)
       h3.font-semibold.mb-3 Nueva evaluación de enfermería
-      p.text-xs.text-gray-400.mb-3 Los cinco signos vitales marcados con * son obligatorios; la saturación es opcional.
-      .grid.gap-4.mb-4(class="grid-cols-2 md:grid-cols-5")
+      p.text-xs.text-gray-400.mb-3 Los signos marcados con * son obligatorios. Tocá un valor frecuente o escribí el medido; al lado se ve en qué rango cae (referencia para adultos, se guarda el valor exacto).
+      .grid.gap-4.mb-4(class="grid-cols-1 md:grid-cols-2 lg:grid-cols-3")
         div
-          label.text-sm.font-semibold.block.mb-1(for="enf-sistolica") Presión sistólica *
-          input#enf-sistolica(type="number" name="presion_sistolica" required min="50" max="260" step="1" placeholder="mmHg" class="w-full border rounded px-2 py-1 text-black")
+          span.text-sm.font-semibold.block.mb-1 Presión arterial * (mmHg)
+            +rango('pa')
+          .flex.items-center.gap-2
+            label.sr-only(for="enf-sistolica") Presión sistólica
+            input#enf-sistolica(type="number" name="presion_sistolica" required min="50" max="260" step="1" placeholder="Máx." class="w-full border rounded px-2 py-1 text-black")
+            span /
+            label.sr-only(for="enf-diastolica") Presión diastólica
+            input#enf-diastolica(type="number" name="presion_diastolica" required min="30" max="160" step="1" placeholder="Mín." class="w-full border rounded px-2 py-1 text-black")
+          +atajos('enf-sistolica', OPCIONES.SIGNOS.presion, 'presion')
         div
-          label.text-sm.font-semibold.block.mb-1(for="enf-diastolica") Presión diastólica *
-          input#enf-diastolica(type="number" name="presion_diastolica" required min="30" max="160" step="1" placeholder="mmHg" class="w-full border rounded px-2 py-1 text-black")
+          label.text-sm.font-semibold.block.mb-1(for="enf-fc") Frec. cardíaca * (lat/min)
+            +rango('fc')
+          input#enf-fc(type="number" name="frecuencia_cardiaca" required min="20" max="250" step="1" class="w-full border rounded px-2 py-1 text-black")
+          +atajos('enf-fc', OPCIONES.SIGNOS.frecuencia_cardiaca)
         div
-          label.text-sm.font-semibold.block.mb-1(for="enf-fc") Frec. cardíaca *
-          input#enf-fc(type="number" name="frecuencia_cardiaca" required min="20" max="250" step="1" placeholder="lat/min" class="w-full border rounded px-2 py-1 text-black")
+          label.text-sm.font-semibold.block.mb-1(for="enf-fr") Frec. respiratoria * (resp/min)
+            +rango('fr')
+          input#enf-fr(type="number" name="frecuencia_respiratoria" required min="5" max="60" step="1" class="w-full border rounded px-2 py-1 text-black")
+          +atajos('enf-fr', OPCIONES.SIGNOS.frecuencia_respiratoria)
         div
-          label.text-sm.font-semibold.block.mb-1(for="enf-fr") Frec. respiratoria *
-          input#enf-fr(type="number" name="frecuencia_respiratoria" required min="5" max="60" step="1" placeholder="resp/min" class="w-full border rounded px-2 py-1 text-black")
+          label.text-sm.font-semibold.block.mb-1(for="enf-temperatura") Temperatura * (°C)
+            +rango('temperatura')
+          input#enf-temperatura(type="number" name="temperatura" required min="30" max="45" step="0.1" class="w-full border rounded px-2 py-1 text-black")
+          +atajos('enf-temperatura', OPCIONES.SIGNOS.temperatura)
         div
-          label.text-sm.font-semibold.block.mb-1(for="enf-temperatura") Temperatura *
-          input#enf-temperatura(type="number" name="temperatura" required min="30" max="45" step="0.1" placeholder="°C" class="w-full border rounded px-2 py-1 text-black")
-        div
-          label.text-sm.font-semibold.block.mb-1(for="enf-saturacion") Saturación O₂
-          input#enf-saturacion(type="number" name="saturacion_oxigeno" min="50" max="100" step="1" placeholder="%" class="w-full border rounded px-2 py-1 text-black")
+          label.text-sm.font-semibold.block.mb-1(for="enf-saturacion") Saturación O₂ (%)
+            +rango('saturacion')
+          input#enf-saturacion(type="number" name="saturacion_oxigeno" min="50" max="100" step="1" class="w-full border rounded px-2 py-1 text-black")
+          +atajos('enf-saturacion', OPCIONES.SIGNOS.saturacion_oxigeno)
       .grid.gap-4.mb-4(class="grid-cols-1 md:grid-cols-3")
         div
           label.text-sm.font-semibold.block.mb-1(for="enf-aspecto") Aspecto general (color de piel, respuesta a estímulos)
           textarea#enf-aspecto(name="aspecto_general" rows="3" maxlength="2000" class="w-full border rounded px-2 py-1 text-black")
+          +atajos('enf-aspecto', OPCIONES.ENFERMERIA.aspecto, 'sumar')
         div
           label.text-sm.font-semibold.block.mb-1(for="enf-sintomas") Síntomas principales
           textarea#enf-sintomas(name="sintomas" rows="3" maxlength="2000" class="w-full border rounded px-2 py-1 text-black")
+          +atajos('enf-sintomas', OPCIONES.ENFERMERIA.sintomas, 'sumar')
         div
           label.text-sm.font-semibold.block.mb-1(for="enf-plan") Plan de cuidados
           textarea#enf-plan(name="plan_cuidados" rows="3" maxlength="2000" class="w-full border rounded px-2 py-1 text-black")
+          +atajos('enf-plan', OPCIONES.ENFERMERIA.plan, 'sumar')
       button(type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded") Registrar evaluación
 
   if evaluacionesEnfermeria.length

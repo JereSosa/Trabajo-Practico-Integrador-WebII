@@ -4,11 +4,16 @@ section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
 
   if activa && puede.medicacion
     form.mb-6.border.border-gray-600.rounded.p-4(method="POST" action=`/internaciones/${f.id}/medicaciones`)
-      h3.font-semibold.mb-3 Indicar medicación
-      .grid.gap-4.mb-4(class="grid-cols-1 md:grid-cols-4")
+      h3.font-semibold.mb-1 Indicar medicación
+      p.text-xs.text-gray-400.mb-2 Elegí un medicamento frecuente y se completan la dosis, la vía y la frecuencia habituales (podés cambiarlas), o escribí otro.
+      +atajos('medic-nombre', OPCIONES.MEDICAMENTOS, 'medicamento')
+      .grid.gap-4.mb-4.mt-3(class="grid-cols-1 md:grid-cols-4")
         div
           label.text-sm.font-semibold.block.mb-1(for="medic-nombre") Medicamento *
-          input#medic-nombre(type="text" name="medicamento" required maxlength="120" class="w-full border rounded px-2 py-1 text-black")
+          input#medic-nombre(type="text" name="medicamento" required maxlength="120" list="lista-medicamentos" autocomplete="off" class="w-full border rounded px-2 py-1 text-black")
+          datalist#lista-medicamentos
+            each m in OPCIONES.MEDICAMENTOS
+              option(value=m.nombre)
         div
           label.text-sm.font-semibold.block.mb-1(for="medic-dosis") Dosis *
           input#medic-dosis(type="text" name="dosis" required maxlength="60" placeholder="500 mg" class="w-full border rounded px-2 py-1 text-black")
@@ -19,7 +24,10 @@ section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
               option(value=clave)= nombre
         div
           label.text-sm.font-semibold.block.mb-1(for="medic-frecuencia") Frecuencia *
-          input#medic-frecuencia(type="text" name="frecuencia" required maxlength="60" placeholder="cada 8 horas" class="w-full border rounded px-2 py-1 text-black")
+          input#medic-frecuencia(type="text" name="frecuencia" required maxlength="60" placeholder="Cada 8 horas" list="lista-frecuencias" autocomplete="off" class="w-full border rounded px-2 py-1 text-black")
+          datalist#lista-frecuencias
+            each fr in OPCIONES.FRECUENCIAS
+              option(value=fr)
       p.text-xs.text-gray-400.mb-3 Para ajustar una dosis, suspendé la indicación actual e indicá la nueva.
       button(type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded") Indicar medicación
 
