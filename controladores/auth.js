@@ -42,6 +42,7 @@ async function avisosInicio(usuario) {
   if (usuario.rol === 'admision') {
     return { incompletos: await pacientes.contarIncompletos(pool), pedidos: await turnos.contarSolicitados(pool) };
   }
+  if (usuario.rol === 'medico') return { paraAceptar: await turnos.contarParaAceptar(pool, usuario.id) };
   if (usuario.rol === 'paciente') {
     const paciente = await pacientes.buscarPorId(pool, usuario.id);
     return { ...(await turnos.resumenPaciente(pool, usuario.id)), sinDni: !paciente || !paciente.dni };

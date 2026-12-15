@@ -14,6 +14,8 @@ router.post('/mis-turnos/:id/cancelar', soloPaciente, turnos.cancelarPropio);
 router.get('/turnos', medicoOAdmision, turnos.agenda);
 router.post('/turnos/:id/aceptar', soloAdmision, turnos.aceptar);
 router.post('/turnos/:id/rechazar', soloAdmision, turnos.rechazar);
+router.post('/turnos/:id/confirmar', soloMedico, turnos.confirmar);
+router.post('/turnos/:id/devolver', soloMedico, turnos.devolver);
 router.post('/turnos/:id/atender', soloMedico, turnos.atender);
 router.post('/turnos/:id/cancelar', medicoOAdmision, turnos.cancelar);
 

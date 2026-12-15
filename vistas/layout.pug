@@ -149,10 +149,16 @@ html(lang="es")
           | Turno cancelado.
       else if success == 'turno_aceptado'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
-          | Turno confirmado.
+          | Turno reservado: falta que el médico lo acepte.
       else if success == 'turno_rechazado'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Pedido de turno rechazado.
+      else if success == 'turno_confirmado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Turno aceptado: ya figura en tu agenda.
+      else if success == 'turno_devuelto'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Turno devuelto a admisión para que lo reasigne.
       else if error == 'acceso_denegado'
         div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | No tiene permiso para entrar a esa sección.

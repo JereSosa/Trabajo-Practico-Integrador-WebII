@@ -55,8 +55,8 @@ async function listarTurnosPaciente(client, pacienteId) {
      FROM turnos t
      LEFT JOIN medicos m ON m.id = t.medico_id
      WHERE t.paciente_id = $1
-     ORDER BY (t.estado IN ('solicitado', 'pendiente')) DESC,
-              CASE WHEN t.estado IN ('solicitado', 'pendiente') THEN t.fecha_turno END ASC,
+     ORDER BY (t.estado IN ('solicitado', 'reservado', 'pendiente')) DESC,
+              CASE WHEN t.estado IN ('solicitado', 'reservado', 'pendiente') THEN t.fecha_turno END ASC,
               t.fecha_turno DESC, t.id DESC`,
     [pacienteId]
   );
@@ -67,40 +67,63 @@ async function listarTurnosPaciente(client, pacienteId) {
 async function cancelarTurnoPaciente(client, { turnoId, pacienteId }) {
   const { rowCount } = await client.query(
     `UPDATE turnos SET estado = 'cancelado'
-     WHERE id = $1 AND paciente_id = $2 AND estado IN ('solicitado', 'pendiente')`,
+     WHERE id = $1 AND paciente_id = $2 AND estado IN ('solicitado', 'reservado', 'pendiente')`,
     [turnoId, pacienteId]
   );
   return rowCount === 1;
 }
 
-const ESTADOS_AGENDA = ['solicitado', 'pendiente', 'atendido', 'cancelado', 'rechazado', 'todos'];
+const ESTADOS_AGENDA = ['solicitado', 'reservado', 'pendiente', 'atendido', 'cancelado', 'rechazado', 'todos'];
 
-// Agenda del personal: por defecto los confirmados, los de hoy en adelante primero y luego los vencidos
-async function listarAgenda(client, estado, porDefecto = 'pendiente') {
+// ¿Este médico puede atender un turno de esta especialidad? (Clínica médica y "Otra", cualquiera)
+function puedeAtender(especialidadMedico, especialidadTurno) {
+  return !especialidadTurno || PARA_TODOS.includes(especialidadTurno) || especialidadMedico === especialidadTurno;
+}
+
+// Médicos a los que admisión puede asignar turnos
+async function listarMedicos(client) {
+  const { rows } = await client.query("SELECT id, nombre, especialidad FROM medicos WHERE rol = 'medico' ORDER BY nombre");
+  return rows;
+}
+
+// Agenda del personal, los de hoy en adelante primero y luego los vencidos.
+// Con medicoId, solo los turnos de ese médico (y los confirmados viejos sin médico que puede atender).
+// Trae lo que el médico necesita para decidir: datos del paciente, alergias y la última derivación
+async function listarAgenda(client, estado, porDefecto = 'pendiente', medicoId = null) {
   const filtro = ESTADOS_AGENDA.includes(estado) ? estado : porDefecto;
   const { rows } = await client.query(
-    `SELECT t.id, t.fecha_turno, t.especialidad, t.motivo_turno, t.estado, t.atendido_en,
-            p.id AS paciente_id, p.nombre AS paciente, p.dni, p.es_nn,
+    `SELECT t.id, t.fecha_turno, t.especialidad, t.motivo_turno, t.estado, t.atendido_en, t.medico_id,
+            p.id AS paciente_id, p.nombre AS paciente, p.dni, p.es_nn, p.sexo, p.fecha_nacimiento,
+            p.obra_social, p.tipo_sangre, a.alergias,
+            d.motivo_derivacion, d.especialidad_derivacion,
             m.nombre AS medico
      FROM turnos t
      JOIN pacientes p ON p.id = t.paciente_id
+     LEFT JOIN antecedentes a ON a.paciente_id = p.id
+     LEFT JOIN LATERAL (
+       SELECT motivo_derivacion, especialidad_derivacion FROM derivaciones
+       WHERE paciente_id = p.id ORDER BY creado_en DESC LIMIT 1
+     ) d ON true
      LEFT JOIN medicos m ON m.id = t.medico_id
-     WHERE $1 = 'todos' OR t.estado = $1
-     ORDER BY (t.estado IN ('solicitado', 'pendiente')) DESC,
+     WHERE ($1 = 'todos' OR t.estado = $1)
+       AND ($2::int IS NULL OR t.medico_id = $2 OR (
+             t.medico_id IS NULL AND t.estado = 'pendiente' AND (t.especialidad IS NULL
+               OR t.especialidad = ANY($3) OR t.especialidad = (SELECT especialidad FROM medicos WHERE id = $2))))
+     ORDER BY (t.estado IN ('solicitado', 'reservado', 'pendiente')) DESC,
               (t.fecha_turno >= date_trunc('day', now() AT TIME ZONE '${ZONA}') AT TIME ZONE '${ZONA}') DESC,
-              CASE WHEN t.estado IN ('solicitado', 'pendiente') THEN t.fecha_turno END ASC,
+              CASE WHEN t.estado IN ('solicitado', 'reservado', 'pendiente') THEN t.fecha_turno END ASC,
               t.fecha_turno DESC, t.id DESC
      LIMIT 200`,
-    [filtro]
+    [filtro, medicoId, PARA_TODOS]
   );
   return { filtro, turnos: rows };
 }
 
-// Admisión acepta un pedido: con la fecha que propuso el paciente o con otra.
-// Un paciente sin DNI está incompleto y no se le puede confirmar un turno. Devuelve { error } o { ok }
-async function aceptarTurno(client, { turnoId, admisionId, fechaTurno = null }, ahora = new Date()) {
+// Admisión acepta un pedido: fija la fecha (la propuesta u otra) y se lo reserva a un médico que pueda atenderlo.
+// Un paciente sin DNI está incompleto y no se le puede dar un turno. Devuelve { error } o { ok }
+async function aceptarTurno(client, { turnoId, admisionId, medicoId, fechaTurno = null }, ahora = new Date()) {
   const { rows } = await client.query(
-    `SELECT t.fecha_turno, p.dni
+    `SELECT t.fecha_turno, t.especialidad, p.dni
      FROM turnos t JOIN pacientes p ON p.id = t.paciente_id
      WHERE t.id = $1 AND t.estado = 'solicitado'
      FOR UPDATE OF t, p`,
@@ -112,12 +135,37 @@ async function aceptarTurno(client, { turnoId, admisionId, fechaTurno = null }, 
   const fecha = fechaTurno || rows[0].fecha_turno;
   if (fecha <= ahora) return { error: 'La fecha propuesta ya pasó: elegí otra antes de aceptar' };
 
+  const medico = await client.query("SELECT especialidad FROM medicos WHERE id = $1 AND rol = 'medico'", [medicoId]);
+  if (!medico.rowCount) return { error: 'Elegí el médico que va a atender el turno' };
+  if (!puedeAtender(medico.rows[0].especialidad, rows[0].especialidad)) {
+    return { error: `Ese médico no atiende ${rows[0].especialidad}` };
+  }
+
   await client.query(
-    `UPDATE turnos SET estado = 'pendiente', fecha_turno = $2, aceptado_por = $3, aceptado_en = now()
+    `UPDATE turnos SET estado = 'reservado', fecha_turno = $2, medico_id = $3, aceptado_por = $4, aceptado_en = now()
      WHERE id = $1`,
-    [turnoId, fecha, admisionId]
+    [turnoId, fecha, medicoId, admisionId]
   );
   return { ok: true };
+}
+
+// El médico acepta el turno que admisión le reservó: queda confirmado
+async function confirmarTurno(client, { turnoId, medicoId }) {
+  const { rowCount } = await client.query(
+    "UPDATE turnos SET estado = 'pendiente' WHERE id = $1 AND medico_id = $2 AND estado = 'reservado'",
+    [turnoId, medicoId]
+  );
+  return rowCount === 1;
+}
+
+// El médico no puede tomarlo: vuelve a admisión para que lo reasigne
+async function devolverTurno(client, { turnoId, medicoId }) {
+  const { rowCount } = await client.query(
+    `UPDATE turnos SET estado = 'solicitado', medico_id = NULL, aceptado_por = NULL, aceptado_en = NULL
+     WHERE id = $1 AND medico_id = $2 AND estado = 'reservado'`,
+    [turnoId, medicoId]
+  );
+  return rowCount === 1;
 }
 
 // Admisión rechaza un pedido que todavía espera aprobación
@@ -135,10 +183,19 @@ async function contarSolicitados(client) {
   return rows[0].n;
 }
 
-// Cuántos turnos del paciente esperan aprobación y cuántos están confirmados a futuro
+// Turnos que admisión le reservó al médico y todavía no aceptó (su globito)
+async function contarParaAceptar(client, medicoId) {
+  const { rows } = await client.query(
+    "SELECT count(*)::int AS n FROM turnos WHERE estado = 'reservado' AND medico_id = $1",
+    [medicoId]
+  );
+  return rows[0].n;
+}
+
+// Cuántos turnos del paciente esperan aprobación (de admisión o del médico) y cuántos están confirmados a futuro
 async function resumenPaciente(client, pacienteId) {
   const { rows } = await client.query(
-    `SELECT count(*) FILTER (WHERE estado = 'solicitado')::int AS esperando,
+    `SELECT count(*) FILTER (WHERE estado IN ('solicitado', 'reservado'))::int AS esperando,
             count(*) FILTER (WHERE estado = 'pendiente' AND fecha_turno >= now())::int AS confirmados
      FROM turnos WHERE paciente_id = $1`,
     [pacienteId]
@@ -146,21 +203,22 @@ async function resumenPaciente(client, pacienteId) {
   return rows[0];
 }
 
-// El médico atiende un turno pendiente: queda registrado quién lo atendió y cuándo
+// El médico atiende un turno confirmado suyo (o uno viejo sin médico): queda registrado quién y cuándo
 async function atenderTurno(client, { turnoId, medicoId }) {
   const { rowCount } = await client.query(
     `UPDATE turnos SET estado = 'atendido', medico_id = $2, atendido_en = now()
-     WHERE id = $1 AND estado = 'pendiente'`,
+     WHERE id = $1 AND estado = 'pendiente' AND (medico_id IS NULL OR medico_id = $2)`,
     [turnoId, medicoId]
   );
   return rowCount === 1;
 }
 
-// El médico cancela cualquier turno que siga pendiente
-async function cancelarTurnoMedico(client, turnoId) {
+// Cancela un turno reservado o confirmado. Admisión puede cualquiera; el médico (medicoId), solo los suyos
+async function cancelarTurnoMedico(client, turnoId, medicoId = null) {
   const { rowCount } = await client.query(
-    "UPDATE turnos SET estado = 'cancelado' WHERE id = $1 AND estado = 'pendiente'",
-    [turnoId]
+    `UPDATE turnos SET estado = 'cancelado'
+     WHERE id = $1 AND estado IN ('reservado', 'pendiente') AND ($2::int IS NULL OR medico_id IS NULL OR medico_id = $2)`,
+    [turnoId, medicoId]
   );
   return rowCount === 1;
 }
@@ -168,5 +226,6 @@ async function cancelarTurnoMedico(client, turnoId) {
 module.exports = {
   ESPECIALIDADES, ESTADOS_AGENDA, ahoraLocal, validarFecha, validarTurno, crearTurno,
   listarTurnosPaciente, cancelarTurnoPaciente,
-  listarAgenda, aceptarTurno, rechazarTurno, contarSolicitados, resumenPaciente, atenderTurno, cancelarTurnoMedico
+  puedeAtender, listarMedicos, listarAgenda, aceptarTurno, confirmarTurno, devolverTurno, rechazarTurno,
+  contarSolicitados, contarParaAceptar, resumenPaciente, atenderTurno, cancelarTurnoMedico
 };
