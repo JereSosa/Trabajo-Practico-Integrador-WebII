@@ -6,12 +6,27 @@ block contenido
     if success == 'admitido'
       div(class="bg-green-600 text-white text-center py-2 px-4 rounded mb-6 font-semibold shadow")
         | ✅ Paciente admitido con éxito    
+    //- Avisos del paciente sobre sus turnos y su ficha
+    if usuario && usuario.rol === 'paciente'
+      .max-w-2xl.mx-auto.mb-8.space-y-3.text-left
+        if avisos.sinDni
+          div(class="bg-yellow-100 text-yellow-900 border border-yellow-400 rounded px-4 py-3" role="status")
+            i.fas.fa-id-card.mr-2
+            | Tu ficha está incompleta: falta tu DNI. Lo carga admisión, que puede pedírtelo antes de confirmar tu turno.
+        if avisos.esperando
+          div(class="bg-blue-100 text-blue-900 border border-blue-400 rounded px-4 py-3" role="status")
+            i.fas.fa-hourglass-half.mr-2
+            | #{avisos.esperando === 1 ? 'Tenés 1 pedido de turno esperando' : 'Tenés ' + avisos.esperando + ' pedidos de turno esperando'} la aprobación de admisión.
+        if avisos.confirmados
+          div(class="bg-green-100 text-green-900 border border-green-400 rounded px-4 py-3" role="status")
+            i.fas.fa-check-circle.mr-2
+            | #{avisos.confirmados === 1 ? 'Tenés 1 turno confirmado' : 'Tenés ' + avisos.confirmados + ' turnos confirmados'}. Acercate con tu DNI el día del turno.
+
     div(class="flex flex-col md:flex-row items-center justify-center gap-6")
-      form(action="/proceso-ingreso" method="post")
-        input(type="hidden" name="motivo" value="cita")
-        button(
-          type="button"
-          onclick=usuario && usuario.rol === 'paciente' ? "window.location.href='/turno'" : "document.getElementById('login-modal').classList.remove('hidden'); document.getElementById('tab-paciente').click();"
+      //- Pedir un turno es solo del paciente logueado
+      if usuario && usuario.rol === 'paciente'
+        a(
+          href="/turno"
           class="bg-blue-500 hover:bg-blue-600 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
         )
           i.fas.fa-calendar-check.mr-2
@@ -50,10 +65,13 @@ block contenido
           if usuario.rol !== 'enfermero'
             a(
               href="/pacientes"
-              class="bg-green-700 hover:bg-green-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
+              class="relative bg-green-700 hover:bg-green-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
             )
               i.fas.fa-user-injured.mr-2
               | Ver Pacientes
+              if avisos.incompletos
+                span(class="absolute -top-2 -right-2 bg-red-600 text-white text-sm font-bold rounded-full px-2 py-1 shadow" aria-hidden="true")= avisos.incompletos
+                span.sr-only= " (" + (avisos.incompletos === 1 ? '1 paciente sin DNI' : avisos.incompletos + ' pacientes sin DNI') + ")"
 
           if usuario.rol !== 'enfermero'
             a(
@@ -74,10 +92,13 @@ block contenido
           if usuario.rol !== 'enfermero'
             a(
               href="/turnos"
-              class="bg-yellow-600 hover:bg-yellow-700 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
+              class="relative bg-yellow-600 hover:bg-yellow-700 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
             )
               i.fas.fa-calendar-check.mr-2
               | Agenda de turnos
+              if avisos.pedidos
+                span(class="absolute -top-2 -right-2 bg-red-600 text-white text-sm font-bold rounded-full px-2 py-1 shadow" aria-hidden="true")= avisos.pedidos
+                span.sr-only= " (" + (avisos.pedidos === 1 ? '1 pedido de turno por aprobar' : avisos.pedidos + ' pedidos de turno por aprobar') + ")"
 
           if usuario.rol === 'admision'
             a(
@@ -90,10 +111,13 @@ block contenido
         div(class="mt-12 flex flex-col md:flex-row items-center justify-center gap-6")
           a(
             href="/mis-turnos"
-            class="bg-blue-700 hover:bg-blue-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
+            class="relative bg-blue-700 hover:bg-blue-800 text-white font-semibold text-lg py-4 px-8 rounded-lg shadow transition-all"
           )
             i.fas.fa-calendar-alt.mr-2
             | Mis turnos
+            if avisos.esperando
+              span(class="absolute -top-2 -right-2 bg-red-600 text-white text-sm font-bold rounded-full px-2 py-1 shadow" aria-hidden="true")= avisos.esperando
+              span.sr-only= " (" + (avisos.esperando === 1 ? '1 pedido esperando aprobación' : avisos.esperando + ' pedidos esperando aprobación') + ")"
 
           a(
             href="/mi-historial"

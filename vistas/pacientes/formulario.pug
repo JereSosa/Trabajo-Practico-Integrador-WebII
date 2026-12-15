@@ -18,6 +18,13 @@ block contenido
       class="w-full p-2 rounded text-gray-900"
     )
 
+    label.block.text-white(for="dni") DNI:
+    if paciente.dni
+      input#dni(type="text" name="dni" inputmode="numeric" value=paciente.dni class="w-full p-2 rounded text-gray-900")
+    else
+      p.text-yellow-300.text-sm Paciente incompleto: cargá el DNI cuando lo presente. Sin DNI no se le puede confirmar un turno.
+      input#dni(type="text" name="dni" inputmode="numeric" placeholder="Solo números" class="w-full p-2 rounded text-gray-900 ring-2 ring-yellow-400")
+
     label.block.text-white Teléfono:
     input(
       type="tel"

@@ -3,6 +3,7 @@ const pool = require('../configuracion/conexionBD');
 const { ROLES_PERSONAL } = require('../middlewares/auth');
 const pacientes = require('../modelos/pacientes');
 const personal = require('../modelos/personal');
+const turnos = require('../modelos/turnos');
 
 // Inicia sesión regenerando el id (evita fijación de sesión) y redirige al guardar
 function iniciarSesion(req, res, usuario, destino) {
@@ -34,14 +35,32 @@ function raiz(req, res) {
   res.redirect("/inicio");
 }
 
+// Avisos del inicio: admisión ve cuántos pacientes y pedidos esperan; el paciente, el estado de sus turnos
+async function avisosInicio(usuario) {
+  if (!usuario) return {};
+  if (usuario.rol === 'admision') {
+    return { incompletos: await pacientes.contarIncompletos(pool), pedidos: await turnos.contarSolicitados(pool) };
+  }
+  if (usuario.rol === 'paciente') {
+    const paciente = await pacientes.buscarPorId(pool, usuario.id);
+    return { ...(await turnos.resumenPaciente(pool, usuario.id)), sinDni: !paciente || !paciente.dni };
+  }
+  return {};
+}
+
 // Ruta Inicio
-function inicio(req, res) {
-  res.render('inicio/index', {
-    success: req.query.success,
-    nn: /^NN-\d+$/.test(req.query.nn) ? req.query.nn : null,
-    error: req.query.error,
-    showSidebar: false
-  });
+async function inicio(req, res, next) {
+  try {
+    res.render('inicio/index', {
+      success: req.query.success,
+      nn: /^NN-\d+$/.test(req.query.nn) ? req.query.nn : null,
+      error: req.query.error,
+      avisos: await avisosInicio(req.session.usuario),
+      showSidebar: false
+    });
+  } catch (err) {
+    next(err);
+  }
 }
 
 // Registro de Pacientes

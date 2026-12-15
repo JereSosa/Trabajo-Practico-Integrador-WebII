@@ -132,6 +132,23 @@ async function rechazarTurno(client, turnoId) {
   return rowCount === 1;
 }
 
+// Pedidos que esperan a admisión (el globito de la agenda)
+async function contarSolicitados(client) {
+  const { rows } = await client.query("SELECT count(*)::int AS n FROM turnos WHERE estado = 'solicitado'");
+  return rows[0].n;
+}
+
+// Cuántos turnos del paciente esperan aprobación y cuántos están confirmados a futuro
+async function resumenPaciente(client, pacienteId) {
+  const { rows } = await client.query(
+    `SELECT count(*) FILTER (WHERE estado = 'solicitado')::int AS esperando,
+            count(*) FILTER (WHERE estado = 'pendiente' AND fecha_turno >= now())::int AS confirmados
+     FROM turnos WHERE paciente_id = $1`,
+    [pacienteId]
+  );
+  return rows[0];
+}
+
 // El médico atiende un turno pendiente: queda registrado quién lo atendió y cuándo
 async function atenderTurno(client, { turnoId, medicoId }) {
   const { rowCount } = await client.query(
@@ -154,5 +171,5 @@ async function cancelarTurnoMedico(client, turnoId) {
 module.exports = {
   ESPECIALIDADES, ESTADOS_AGENDA, ahoraLocal, validarFecha, validarTurno, crearTurno,
   listarTurnosPaciente, cancelarTurnoPaciente,
-  listarAgenda, aceptarTurno, rechazarTurno, atenderTurno, cancelarTurnoMedico
+  listarAgenda, aceptarTurno, rechazarTurno, contarSolicitados, resumenPaciente, atenderTurno, cancelarTurnoMedico
 };

@@ -6,12 +6,19 @@ block titulo
 block contenido
   a(href="/inicio" class="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded mb-6 inline-block") ← Volver al inicio
 
+  - const incompletos = pacientes.filter(p => p.incompleto).length
+  if incompletos && usuario.rol === 'admision'
+    div(class="bg-yellow-100 text-yellow-900 border border-yellow-400 rounded px-4 py-3 mb-4" role="status")
+      i.fas.fa-id-card.mr-2
+      | #{incompletos === 1 ? 'Hay 1 paciente' : 'Hay ' + incompletos + ' pacientes'} sin DNI. Están arriba de la lista: tocá Editar para cargarlo.
+
   if pacientes.length
     table.table-auto.w-full.text-sm.text-left.text-white.border
       thead
         tr.bg-gray-700
           th.px-4.py-2 ID
           th.px-4.py-2 Nombre
+          th.px-4.py-2 DNI
           th.px-4.py-2 Teléfono
           th.px-4.py-2 Derivado por
           th.px-4.py-2 Motivo
@@ -25,6 +32,13 @@ block contenido
               = p.nombre
               if p.es_nn
                 span.ml-2.bg-red-600.text-white.text-xs.font-bold.px-2.py-1.rounded(title="Paciente sin identificar (emergencia)") NN
+            td.px-4.py-2
+              if p.dni
+                = p.dni
+              else if p.incompleto
+                span.bg-yellow-500.text-gray-900.text-xs.font-bold.px-2.py-1.rounded.whitespace-nowrap Falta DNI
+              else
+                | –
             td.px-4.py-2= p.telefono
             td.px-4.py-2= p.medico_derivante || '–'
             td.px-4.py-2= p.motivo || 'Sin motivo'

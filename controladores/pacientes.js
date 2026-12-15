@@ -53,6 +53,8 @@ async function actualizar(req, res, next) {
 
     res.redirect("/pacientes?success=paciente_actualizado");
   } catch (err) {
+    // Dos cargas simultáneas del mismo DNI: la restricción UNIQUE de la base frena la segunda
+    if (err.code === '23505') return volver('Ese DNI ya está cargado en otro paciente.');
     next(err);
   }
 }
