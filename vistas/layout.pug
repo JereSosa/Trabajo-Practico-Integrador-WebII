@@ -113,7 +113,7 @@ html(lang="es")
           | Internación cancelada. La cama quedó liberada.
       else if success == 'turno'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
-          | Turno solicitado con éxito.
+          | Pedido de turno enviado. Admisión tiene que aceptarlo.
       else if success == 'perfil'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Datos de contacto actualizados.
@@ -147,6 +147,12 @@ html(lang="es")
       else if success == 'turno_cancelado'
         div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | Turno cancelado.
+      else if success == 'turno_aceptado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Turno confirmado.
+      else if success == 'turno_rechazado'
+        div(class="bg-green-600 text-white font-bold py-2 px-6 rounded shadow-lg")
+          | Pedido de turno rechazado.
       else if error == 'acceso_denegado'
         div(class="bg-red-600 text-white font-bold py-2 px-6 rounded shadow-lg")
           | No tiene permiso para entrar a esa sección.

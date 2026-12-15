@@ -7,11 +7,14 @@ block contenido
   a(href="/inicio" class="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-2 px-4 rounded mb-6 inline-block") ← Volver al inicio
 
   nav.flex.flex-wrap.gap-2.mb-6(aria-label="Filtrar por estado")
-    each etiqueta, clave in { pendiente: 'Pendientes', atendido: 'Atendidos', cancelado: 'Cancelados', todos: 'Todos' }
+    each etiqueta, clave in { solicitado: 'Por aprobar', pendiente: 'Confirmados', atendido: 'Atendidos', cancelado: 'Cancelados', rechazado: 'Rechazados', todos: 'Todos' }
       a(
         href=`/turnos?estado=${clave}`
         class=(filtro === clave ? 'bg-blue-500 text-white' : 'bg-gray-700 text-gray-200 hover:bg-gray-600') + ' font-semibold py-1 px-4 rounded'
       )= etiqueta
+
+  if filtro === 'solicitado' && usuario.rol === 'admision'
+    p.text-gray-300.mb-4 Pedidos de los pacientes. Podés aceptarlos con la fecha que propusieron o cambiarla. Un paciente sin DNI no puede tener un turno confirmado: cargá su DNI primero.
 
   if turnos.length
     table.table-auto.w-full.text-sm.text-left.text-white.border
@@ -29,20 +32,41 @@ block contenido
           tr.border-t
             td.px-4.py-2= formatearFecha(t.fecha_turno)
             td.px-4.py-2= t.paciente
-            td.px-4.py-2= t.dni || '–'
+            td.px-4.py-2
+              if t.dni
+                = t.dni
+              else
+                span.bg-red-600.text-white.text-xs.font-bold.px-2.py-1.rounded Falta DNI
             td.px-4.py-2= t.especialidad || '–'
             td.px-4.py-2= t.motivo_turno
             td.px-4.py-2
-              if t.estado === 'pendiente'
+              if t.estado === 'solicitado'
+                span.bg-blue-500.text-white.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
+              else if t.estado === 'pendiente'
                 span.bg-yellow-500.text-gray-900.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
               else if t.estado === 'atendido'
                 span.bg-green-600.text-white.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
                 if t.medico
                   span.block.text-xs.text-gray-300.mt-1 Dr. #{t.medico}
+              else if t.estado === 'rechazado'
+                span.bg-red-600.text-white.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
               else
                 span.bg-gray-500.text-white.text-xs.font-bold.px-2.py-1.rounded= estados[t.estado]
             td.px-4.py-2
-              if t.estado === 'pendiente'
+              if t.estado === 'solicitado' && usuario.rol === 'admision'
+                .flex.flex-wrap.gap-2.items-center
+                  if t.dni
+                    form.flex.gap-2.items-center(method="post" action=`/turnos/${t.id}/aceptar?estado=${filtro}`)
+                      label.sr-only(for=`fecha-${t.id}`) Fecha del turno
+                      input(id=`fecha-${t.id}` type="datetime-local" name="fecha_turno" required value=aLocal(t.fecha_turno) min=minimoTurno class="p-1 rounded text-gray-900")
+                      button(type="submit" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-1 px-3 rounded") Aceptar
+                  else
+                    a(href=`/pacientes/${t.paciente_id}/editar` class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-1 px-3 rounded") Cargar DNI
+                  form(method="post" action=`/turnos/${t.id}/rechazar?estado=${filtro}` onsubmit="return confirm('¿Rechazar este pedido de turno?')")
+                    button(type="submit" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-1 px-3 rounded") Rechazar
+              else if t.estado === 'solicitado'
+                span.text-gray-300 Esperando a admisión
+              else if t.estado === 'pendiente'
                 .flex.gap-2
                   if usuario.rol === 'medico'
                     form(method="post" action=`/turnos/${t.id}/atender?estado=${filtro}`)

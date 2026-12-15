@@ -124,21 +124,21 @@ async function listarSinCama(client) {
 // Convierte cadenas vacías en null para usarlas con COALESCE
 const vacioANull = (v) => (typeof v === 'string' && v.trim() === '' ? null : v);
 
-// Completa solo los datos que le faltan al paciente: no pisa los que ya tiene
+// Completa solo los datos que le faltan al paciente: no pisa los que ya tiene.
+// El DNI no está acá: lo carga admisión cuando lo verifica
 async function completarDatos(client, pacienteId, datos) {
   await client.query(
     `UPDATE pacientes SET
-       dni = COALESCE(dni, $1),
-       tipo_sangre = COALESCE(tipo_sangre, $2),
-       direccion = COALESCE(direccion, $3),
-       contacto_emergencia = COALESCE(contacto_emergencia, $4),
-       fecha_nacimiento = COALESCE(fecha_nacimiento, $5),
-       obra_social = COALESCE(obra_social, $6),
-       telefono = COALESCE(telefono, $7),
-       sexo = COALESCE(sexo, $8)
-     WHERE id = $9`,
+       tipo_sangre = COALESCE(tipo_sangre, $1),
+       direccion = COALESCE(direccion, $2),
+       contacto_emergencia = COALESCE(contacto_emergencia, $3),
+       fecha_nacimiento = COALESCE(fecha_nacimiento, $4),
+       obra_social = COALESCE(obra_social, $5),
+       telefono = COALESCE(telefono, $6),
+       sexo = COALESCE(sexo, $7)
+     WHERE id = $8`,
     [
-      datos.dni, datos.tipo_sangre, datos.direccion, datos.contacto_emergencia,
+      datos.tipo_sangre, datos.direccion, datos.contacto_emergencia,
       datos.fecha_nacimiento, datos.obra_social, datos.telefono, datos.sexo
     ].map(vacioANull).concat(pacienteId)
   );
