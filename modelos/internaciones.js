@@ -269,7 +269,20 @@ async function pacientesPorAla(client, ala) {
   return rows;
 }
 
+// Las demás internaciones del mismo paciente (cada ingreso tiene su propia ficha), la más reciente primero
+async function otrasInternaciones(client, pacienteId, internacionId) {
+  const { rows } = await client.query(`
+    SELECT i.id, i.estado, i.motivo, i.fecha_ingreso, i.fecha_egreso, h.id AS historial_id
+    FROM internaciones i
+    LEFT JOIN historial_clinico h ON h.internacion_id = i.id
+    WHERE i.paciente_id = $1 AND i.id <> $2
+    ORDER BY i.fecha_ingreso DESC, i.id DESC
+  `, [pacienteId, internacionId]);
+  return rows;
+}
+
 module.exports = {
+  otrasInternaciones,
   pacientesPorAla, cancelarInternacion, MAX_TEXTO, texto, obtenerFicha, internacionActiva, validarAntecedentes, guardarAntecedentes,
   validarEvaluacionEnfermeria, registrarEvaluacionEnfermeria, listarEvaluacionesEnfermeria,
   validarEvaluacionMedica, registrarEvaluacionMedica, listarEvaluacionesMedicas

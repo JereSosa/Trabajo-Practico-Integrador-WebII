@@ -1,9 +1,9 @@
-//- Sección "Medicación" de la ficha (usa f, activa, medicaciones y vias)
-section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
-  h2.text-xl.font-bold.mb-4.text-blue-300 Medicación
+//- Indicación y suspensión de medicación (modo cargar; el historial completo está en las hojas por día)
+if puede.medicacion
+  section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
+    h2.text-xl.font-bold.mb-4.text-blue-300 Medicación
 
-  if activa && puede.medicacion
-    form.mb-6.border.border-gray-600.rounded.p-4(method="POST" action=`/internaciones/${f.id}/medicaciones`)
+    form.mb-6.border.border-gray-600.rounded.p-4(method="POST" action=`/internaciones/${f.id}/medicaciones?modo=cargar`)
       h3.font-semibold.mb-1 Indicar medicación
       p.text-xs.text-gray-400.mb-2 Elegí un medicamento frecuente y se completan la dosis, la vía y la frecuencia habituales (podés cambiarlas), o escribí otro.
       +atajos('medic-nombre', OPCIONES.MEDICAMENTOS, 'medicamento')
@@ -31,31 +31,29 @@ section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
       p.text-xs.text-gray-400.mb-3 Para ajustar una dosis, suspendé la indicación actual e indicá la nueva.
       button(type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded") Indicar medicación
 
-  if medicaciones.length
-    table.table-auto.w-full.text-sm.text-left.text-white.border
-      thead
-        tr.bg-gray-700
-          th.px-4.py-2 Medicamento
-          th.px-4.py-2 Dosis
-          th.px-4.py-2 Vía
-          th.px-4.py-2 Frecuencia
-          th.px-4.py-2 Indicada
-          th.px-4.py-2 Estado
-          if activa && puede.medicacion
-            th.px-4.py-2
-      tbody
-        each m in medicaciones
-          tr.border-t
-            td.px-4.py-2= m.medicamento
-            td.px-4.py-2= m.dosis
-            td.px-4.py-2= vias[m.via] || m.via
-            td.px-4.py-2= m.frecuencia
-            td.px-4.py-2 #{formatearFecha(m.desde)} · Dr. #{m.indicada_por_nombre}
-            td.px-4.py-2= m.suspendida ? 'Suspendida ' + formatearFecha(m.hasta) : 'Vigente'
-            if activa && puede.medicacion
-              td.px-4.py-2
-                if !m.suspendida
-                  form(method="POST" action=`/medicaciones/${m.id}/suspender`)
+    - const vigentes = medicaciones.filter(m => !m.suspendida)
+    h3.font-semibold.mb-3 Medicación vigente
+    if vigentes.length
+      .overflow-x-auto
+        table.table-auto.w-full.text-sm.text-left.text-white.border
+          thead
+            tr.bg-gray-700
+              th.px-4.py-2 Medicamento
+              th.px-4.py-2 Dosis
+              th.px-4.py-2 Vía
+              th.px-4.py-2 Frecuencia
+              th.px-4.py-2 Indicada
+              th.px-4.py-2
+          tbody
+            each m in vigentes
+              tr.border-t
+                td.px-4.py-2= m.medicamento
+                td.px-4.py-2= m.dosis
+                td.px-4.py-2= vias[m.via] || m.via
+                td.px-4.py-2= m.frecuencia
+                td.px-4.py-2 #{formatearFecha(m.desde)} · Dr. #{m.indicada_por_nombre}
+                td.px-4.py-2
+                  form(method="POST" action=`/medicaciones/${m.id}/suspender?modo=cargar`)
                     button(type="submit" class="bg-red-600 hover:bg-red-700 text-white font-semibold px-3 py-1 rounded") Suspender
-  else
-    p.text-gray-300 No hay medicación indicada en esta internación.
+    else
+      p.text-gray-300 No hay medicación vigente.

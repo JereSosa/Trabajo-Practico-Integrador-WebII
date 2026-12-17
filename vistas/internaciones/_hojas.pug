@@ -1,0 +1,73 @@
+//- Hojas por día: todo lo registrado en la internación, agrupado por el día en que pasó (solo lectura).
+//- Usa hojas (utilidades/hojas.js), tiposEstudio, vias y el mixin dato.
+section.mb-6
+  h2.text-xl.font-bold.mb-1.text-blue-300 Hojas por día
+  p.text-xs.text-gray-400.mb-4 Cada hoja junta lo registrado ese día: signos vitales, evaluaciones, estudios y medicación. Tocá una hoja para abrirla o cerrarla.
+  if hojas.length
+    .space-y-4
+      each h, i in hojas
+        details.bg-gray-800.rounded-xl.shadow-lg(open=(i === 0))
+          summary.cursor-pointer.p-4.text-lg.font-bold
+            | Hoja del #{h.titulo}
+            if h.dia
+              span.ml-2.text-sm.font-normal.text-gray-400 · día #{h.dia} de internación
+            if h.hoy
+              span.ml-2.bg-blue-600.text-white.text-xs.font-bold.px-2.py-1.rounded Hoy
+          .px-4.pb-4.space-y-5
+            if h.enfermeria.length
+              div
+                h3.font-semibold.text-blue-200.mb-2 Enfermería
+                each e in h.enfermeria
+                  article.border.border-gray-600.rounded.p-3.mb-2
+                    p.text-xs.text-gray-400.mb-1 #{e.hora} · #{e.registrado_por_nombre}
+                    .flex.flex-wrap.gap-x-6.gap-y-1.text-sm.mb-2
+                      span #[strong PA:] #{e.presion_sistolica}/#{e.presion_diastolica} mmHg
+                      span #[strong FC:] #{e.frecuencia_cardiaca} lat/min
+                      span #[strong FR:] #{e.frecuencia_respiratoria} resp/min
+                      span #[strong Temp:] #{e.temperatura} °C
+                      span #[strong SatO₂:] #{e.saturacion_oxigeno !== null ? e.saturacion_oxigeno + ' %' : '–'}
+                    dl.grid.gap-3(class="grid-cols-1 md:grid-cols-3")
+                      +dato('Aspecto general', e.aspecto_general)
+                      +dato('Síntomas', e.sintomas)
+                      +dato('Plan de cuidados', e.plan_cuidados)
+            if h.medicas.length
+              div
+                h3.font-semibold.text-blue-200.mb-2 Evaluación médica
+                each e in h.medicas
+                  article.border.border-gray-600.rounded.p-3.mb-2
+                    p.text-xs.text-gray-400.mb-1 #{e.hora} · Dr. #{e.medico_nombre}#{e.medico_especialidad ? ' (' + e.medico_especialidad + ')' : ''}
+                    dl.grid.gap-3(class="grid-cols-1 md:grid-cols-3")
+                      +dato('Diagnóstico', e.diagnostico)
+                      +dato('Plan de tratamiento', e.plan_tratamiento)
+                      +dato('Observaciones', e.observaciones)
+            if h.estudios.length
+              div
+                h3.font-semibold.text-blue-200.mb-2 Estudios
+                ul.text-sm.space-y-2
+                  each ev in h.estudios
+                    - const e = ev.estudio
+                    - const tipo = tiposEstudio[e.tipo] || e.tipo
+                    li
+                      span.text-gray-400 #{ev.hora} ·
+                      if ev.evento === 'solicitado'
+                        | Solicitado por Dr. #{e.solicitado_por_nombre}: #[strong #{tipo}], #{e.descripcion}
+                        if e.estado === 'solicitado'
+                          span.ml-1.text-yellow-300 (esperando resultado)
+                        else if e.estado === 'cancelado'
+                          span.ml-1.text-red-300 (cancelado)
+                      else
+                        | Resultado de #[strong #{tipo}] (#{e.descripcion}): #{e.resultado}
+            if h.medicacion.length
+              div
+                h3.font-semibold.text-blue-200.mb-2 Medicación
+                ul.text-sm.space-y-2
+                  each ev in h.medicacion
+                    - const m = ev.medicacion
+                    li
+                      span.text-gray-400 #{ev.hora} ·
+                      if ev.evento === 'indicada'
+                        | Indicada por Dr. #{m.indicada_por_nombre}: #[strong #{m.medicamento}] #{m.dosis}, #{vias[m.via] || m.via}, #{m.frecuencia}
+                      else
+                        | Suspendida: #[strong #{m.medicamento}] #{m.dosis}
+  else
+    p.text-gray-300 Todavía no hay registros clínicos en esta internación.

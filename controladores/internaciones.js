@@ -2,6 +2,7 @@ const pool = require('../configuracion/conexionBD');
 const { formatearFecha, calcularEdad } = require('../utilidades/formato');
 const { ORIGENES, ESTADOS_INTERNACION } = require('../utilidades/etiquetas');
 const { volverAFicha: volver } = require('../utilidades/redirigir');
+const { armarHojas } = require('../utilidades/hojas');
 const internaciones = require('../modelos/internaciones');
 const tratamientos = require('../modelos/tratamientos');
 const admision = require('../modelos/admision');
@@ -20,6 +21,12 @@ async function verFicha(req, res, next) {
     const evaluacionesMedicas = await internaciones.listarEvaluacionesMedicas(pool, id);
     const estudios = await tratamientos.listarEstudios(pool, id);
     const medicaciones = await tratamientos.listarMedicaciones(pool, id);
+    const otras = await internaciones.otrasInternaciones(pool, ficha.paciente_id, id);
+
+    // Dos modos: "ver" (solo lectura, en hojas por día) y "cargar" (formularios), este solo para quien carga datos
+    const rol = req.session.usuario.rol;
+    const puedeCargar = ficha.estado === 'activa' && (rol === 'medico' || rol === 'enfermero');
+    const modo = puedeCargar && req.query.modo === 'cargar' ? 'cargar' : 'ver';
 
     // Una internación activa en emergencias se puede trasladar a una cama libre de sala
     const enEmergencia = ficha.estado === 'activa' && camas.esAlaEmergencia(ficha.ala);
@@ -38,6 +45,10 @@ async function verFicha(req, res, next) {
       evaluacionesMedicas,
       estudios,
       medicaciones,
+      hojas: armarHojas({ fechaIngreso: ficha.fecha_ingreso, enfermeria: evaluacionesEnfermeria, medicas: evaluacionesMedicas, estudios, medicaciones }),
+      otras,
+      modo,
+      puedeCargar,
       tiposEstudio: tratamientos.TIPOS_ESTUDIO,
       estadosEstudio: tratamientos.ESTADOS_ESTUDIO,
       vias: tratamientos.VIAS,

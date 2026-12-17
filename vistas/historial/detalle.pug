@@ -64,11 +64,6 @@ block contenido
         +dato('Receta', r.receta)
         +dato('Seguimiento', r.seguimiento)
 
-  //- Registros clínicos de la internación, en solo lectura (las mismas secciones de la ficha)
-  - const f = { id: registro.internacion_id }
-  - const activa = false
+  //- Registros clínicos de la internación, en hojas por día y solo lectura
   .mt-6
-    include ../internaciones/_enfermeria
-    include ../internaciones/_medica
-    include ../internaciones/_estudios
-    include ../internaciones/_medicacion
+    include ../internaciones/_hojas

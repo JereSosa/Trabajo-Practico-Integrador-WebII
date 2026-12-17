@@ -24,6 +24,14 @@ block contenido
     if activa && puede.gestionar
       button#cancelar-abrir(type="button" aria-haspopup="dialog" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded") Cancelar internación
 
+  //- Dos modos: ver (solo lectura, en hojas por día) y cargar datos (formularios); el servidor decide si se puede cargar
+  if puedeCargar
+    nav.flex.max-w-md.mb-6.rounded-lg.overflow-hidden.border.border-gray-600(aria-label="Modo de la ficha")
+      each m in [['ver', 'Ver ficha', 'fa-eye', ''], ['cargar', 'Cargar datos', 'fa-pen', '?modo=cargar']]
+        a(href=`/internaciones/${f.id}${m[3]}` aria-current=(modo === m[0] ? 'page' : undefined) class=`flex-1 text-center px-4 py-3 font-semibold ${modo === m[0] ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`)
+          i(class=`fas ${m[2]} mr-2` aria-hidden="true")
+          = m[1]
+
   if !activa
     p.bg-yellow-600.text-white.font-semibold.rounded.p-3.mb-6 Esta internación está cerrada (#{estados[f.estado] || f.estado}): la ficha es de solo lectura.
     if f.estado === 'cancelada'
@@ -62,41 +70,57 @@ block contenido
         document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.classList.contains('hidden')) cerrar(); });
       });
 
-  .grid.gap-6.mb-6(class="grid-cols-1 md:grid-cols-2")
-    section.bg-gray-800.rounded-xl.p-6.shadow-lg
-      h2.text-xl.font-bold.mb-4.text-blue-300 Paciente
-      dl.grid.gap-3
-        div
-          dt.text-xs.uppercase.text-gray-400 Nombre
-          dd.text-white
-            = f.paciente_nombre
-            if f.es_nn
-              span.ml-2.bg-red-600.text-white.text-xs.font-bold.px-2.py-1.rounded(title="Paciente sin identificar (emergencia)") NN
-        +dato('DNI', f.dni)
-        +dato('Sexo / edad', (f.sexo === 'M' ? 'Masculino' : f.sexo === 'F' ? 'Femenino' : '–') + (edad !== null ? ' · ' + edad + ' años' : ''))
-        +dato('Tipo de sangre', f.tipo_sangre)
-        +dato('Obra social', f.obra_social)
-        +dato('Teléfono', f.telefono)
-        +dato('Dirección', f.direccion)
-        +dato('Contacto de emergencia', f.contacto_emergencia)
+  if modo === 'cargar'
+    .bg-gray-800.rounded-xl.p-4.shadow-lg.mb-6
+      p.text-lg.font-bold #{f.paciente_nombre} · #{f.ala} – #{f.habitacion}#{f.cama_id ? ' – Cama ' + f.cama_id : ''}
+      p.mt-1(class=ant && ant.alergias ? 'text-red-300 font-semibold' : 'text-gray-400') Alergias: #{ant && ant.alergias ? ant.alergias : 'sin registrar'}
+  else
+    .grid.gap-6.mb-6(class="grid-cols-1 md:grid-cols-2")
+      section.bg-gray-800.rounded-xl.p-6.shadow-lg
+        h2.text-xl.font-bold.mb-4.text-blue-300 Paciente
+        dl.grid.gap-3
+          div
+            dt.text-xs.uppercase.text-gray-400 Nombre
+            dd.text-white
+              = f.paciente_nombre
+              if f.es_nn
+                span.ml-2.bg-red-600.text-white.text-xs.font-bold.px-2.py-1.rounded(title="Paciente sin identificar (emergencia)") NN
+          +dato('DNI', f.dni)
+          +dato('Sexo / edad', (f.sexo === 'M' ? 'Masculino' : f.sexo === 'F' ? 'Femenino' : '–') + (edad !== null ? ' · ' + edad + ' años' : ''))
+          +dato('Tipo de sangre', f.tipo_sangre)
+          +dato('Obra social', f.obra_social)
+          +dato('Teléfono', f.telefono)
+          +dato('Dirección', f.direccion)
+          +dato('Contacto de emergencia', f.contacto_emergencia)
 
-    section.bg-gray-800.rounded-xl.p-6.shadow-lg
-      h2.text-xl.font-bold.mb-4.text-blue-300 Internación
-      dl.grid.gap-3
-        +dato('Estado', estados[f.estado] || f.estado)
-        +dato('Fecha de ingreso', formatearFecha(f.fecha_ingreso))
-        +dato('Origen', origenes[f.origen] || f.origen)
-        +dato('Motivo de internación', f.motivo)
-        +dato('Ubicación', `${f.ala} – ${f.habitacion}${f.cama_id ? ' – Cama ' + f.cama_id : ''}`)
-        +dato('Internado por', f.medico_ingreso || (f.origen === 'emergencia' ? 'Emergencia sin responsable registrado' : null))
-        if f.derivacion_id
-          +dato('Derivado por', (f.medico_derivante ? 'Dr. ' + f.medico_derivante : '–') + (f.medico_derivante_especialidad ? ' (' + f.medico_derivante_especialidad + ')' : ''))
-          +dato('Motivo de la derivación', f.motivo_derivacion)
+      section.bg-gray-800.rounded-xl.p-6.shadow-lg
+        h2.text-xl.font-bold.mb-4.text-blue-300 Internación
+        dl.grid.gap-3
+          +dato('Estado', estados[f.estado] || f.estado)
+          +dato('Fecha de ingreso', formatearFecha(f.fecha_ingreso))
+          +dato('Origen', origenes[f.origen] || f.origen)
+          +dato('Motivo de internación', f.motivo)
+          +dato('Ubicación', `${f.ala} – ${f.habitacion}${f.cama_id ? ' – Cama ' + f.cama_id : ''}`)
+          +dato('Internado por', f.medico_ingreso || (f.origen === 'emergencia' ? 'Emergencia sin responsable registrado' : null))
+          if f.derivacion_id
+            +dato('Derivado por', (f.medico_derivante ? 'Dr. ' + f.medico_derivante : '–') + (f.medico_derivante_especialidad ? ' (' + f.medico_derivante_especialidad + ')' : ''))
+            +dato('Motivo de la derivación', f.motivo_derivacion)
 
-  if activa && puede.gestionar && f.es_nn
-    include _identificar
-  if enEmergencia && puede.gestionar
-    include _trasladar
+    if activa && puede.gestionar && f.es_nn
+      include _identificar
+    if enEmergencia && puede.gestionar
+      include _trasladar
+
+
+    if otras.length
+      section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
+        h2.text-xl.font-bold.mb-1.text-blue-300 Otras internaciones de este paciente
+        p.text-xs.text-gray-400.mb-3 Cada ingreso tiene su propia ficha: lo de otra visita no se mezcla con esta.
+        ul.space-y-2.text-sm
+          each o in otras
+            li
+              a(href=`/internaciones/${o.id}` class="text-blue-300 hover:underline font-semibold") #{formatearFecha(o.fecha_ingreso)}#{o.fecha_egreso ? ' al ' + formatearFecha(o.fecha_egreso) : ''}
+              |  · #{estados[o.estado] || o.estado} · #{o.motivo}
 
   section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
     h2.text-xl.font-bold.mb-1.text-blue-300 Antecedentes del paciente
@@ -106,8 +130,8 @@ block contenido
       else
         | Todavía no se registraron antecedentes de este paciente.
     - const campos = [['enfermedades_previas', 'Enfermedades previas'], ['cirugias', 'Cirugías'], ['alergias', 'Alergias'], ['medicacion_habitual', 'Medicación habitual'], ['antecedentes_familiares', 'Antecedentes familiares']]
-    if activa && puede.antecedentes
-      form(method="POST" action=`/internaciones/${f.id}/antecedentes`)
+    if modo === 'cargar' && puede.antecedentes
+      form(method="POST" action=`/internaciones/${f.id}/antecedentes?modo=cargar`)
         .grid.gap-4(class="grid-cols-1 md:grid-cols-2")
           each c in campos
             div
@@ -119,8 +143,32 @@ block contenido
         each c in campos
           +dato(c[1], ant ? ant[c[0]] : null)
 
-  include _enfermeria
-  include _medica
-  include _estudios
-  include _medicacion
-  +cargaRapidaScript()
+  if modo === 'cargar'
+    include _enfermeria
+    include _medica
+    include _estudios
+    include _medicacion
+    +cargaRapidaScript()
+  else
+    //- Lo que sigue en curso hoy, para no tener que buscarlo en las hojas
+    - const vigentes = medicaciones.filter(m => !m.suspendida)
+    - const pendientes = estudios.filter(e => e.estado === 'solicitado')
+    if vigentes.length || pendientes.length
+      section.grid.gap-6.mb-6(class="grid-cols-1 md:grid-cols-2")
+        .bg-gray-800.rounded-xl.p-6.shadow-lg
+          h2.text-xl.font-bold.mb-3.text-blue-300 Medicación vigente
+          if vigentes.length
+            ul.text-sm.space-y-1
+              each m in vigentes
+                li #[strong #{m.medicamento}] #{m.dosis}, #{vias[m.via] || m.via}, #{m.frecuencia}
+          else
+            p.text-gray-300 Ninguna.
+        .bg-gray-800.rounded-xl.p-6.shadow-lg
+          h2.text-xl.font-bold.mb-3.text-blue-300 Estudios esperando resultado
+          if pendientes.length
+            ul.text-sm.space-y-1
+              each e in pendientes
+                li #[strong #{tiposEstudio[e.tipo] || e.tipo}:] #{e.descripcion}
+          else
+            p.text-gray-300 Ninguno.
+    include _hojas
