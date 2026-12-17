@@ -1,0 +1,48 @@
+//- Panel "Developer": cuentas de prueba a mano (utilidades/demo.js).
+//- Muestra contraseñas, por eso solo aparece en la computadora local o con MODO_DEMO=1 en Vercel.
+if DEMO
+  details#panel-developer(class="fixed bottom-4 left-4 z-50 text-sm text-gray-100 max-w-full")
+    summary(class="cursor-pointer select-none inline-flex items-center gap-2 bg-gray-900 border border-yellow-400 text-yellow-300 font-semibold px-3 py-2 rounded-lg shadow-lg")
+      span(aria-hidden="true") &lt;/&gt;
+      | Developer
+    //- El botón queda fijo en la esquina y la planilla se abre por encima
+    div(class="absolute bottom-full left-0 mb-2 bg-gray-900 border border-gray-600 rounded-lg shadow-2xl p-4 overflow-auto" style="width: min(60rem, calc(100vw - 2rem)); max-height: 75vh;")
+      p.mb-3
+        | Contraseña de todas las cuentas:
+        |
+        code(class="bg-gray-700 text-yellow-300 px-2 py-0.5 rounded")= DEMO.CLAVE_DEMO
+        span.text-gray-400  · El personal entra con el usuario o el email; los pacientes, con el email.
+      - const ROLES = { admision: 'Admisión', enfermero: 'Enfermería', medico: 'Médico' }
+      h3.font-semibold.text-yellow-300.mb-1 Personal
+      table.w-full.mb-4
+        thead
+          tr.text-left.text-gray-400
+            th.pr-3.py-1 Rol
+            th.pr-3.py-1 Nombre
+            th.pr-3.py-1 Usuario
+            th.pr-3.py-1 Email
+            th.py-1 Especialidad y horario
+        tbody
+          each p in DEMO.personal
+            tr.border-t.border-gray-700
+              td.pr-3.py-1= ROLES[p.rol]
+              td.pr-3.py-1.whitespace-nowrap= p.nombre
+              td.pr-3.py-1: code= p.usuario
+              td.pr-3.py-1= p.email
+              td.py-1= p.especialidad ? `${p.especialidad} · ${FRANJAS[p.franja].nombre} (${FRANJAS[p.franja].desde} a ${FRANJAS[p.franja].hasta})` : '—'
+      h3.font-semibold.text-yellow-300.mb-1 Pacientes
+      table.w-full
+        thead
+          tr.text-left.text-gray-400
+            th.pr-3.py-1 Nombre
+            th.pr-3.py-1 Email
+            th.pr-3.py-1 DNI
+            th.py-1 Situación
+        tbody
+          each p in DEMO.pacientes
+            tr.border-t.border-gray-700
+              td.pr-3.py-1.whitespace-nowrap= p.nombre
+              td.pr-3.py-1= p.email
+              td.pr-3.py-1= p.dni || 'sin DNI'
+              td.py-1= p.situacion
+      p.mt-3.text-gray-400 Para volver a estos datos: node scripts/datos-demo.js

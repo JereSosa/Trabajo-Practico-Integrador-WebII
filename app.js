@@ -28,6 +28,9 @@ app.locals.ESPECIALIDADES = require('./utilidades/etiquetas').ESPECIALIDADES;
 app.locals.OPCIONES = require('./utilidades/opciones');
 app.locals.OBRAS_SOCIALES = require('./utilidades/obraSocial').OBRAS_SOCIALES;
 app.locals.FRANJAS = require('./modelos/horarios').FRANJAS;
+// Cuentas de prueba para el panel "Developer" (solo local o con MODO_DEMO=1, porque muestra contraseñas)
+const demo = require('./utilidades/demo');
+app.locals.DEMO = demo.panelDemoVisible() ? demo : null;
 
 // Configuración de sesión (guardada en PostgreSQL para que funcione en Vercel)
 const enVercel = Boolean(process.env.VERCEL);
