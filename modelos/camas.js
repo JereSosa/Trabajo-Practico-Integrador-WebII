@@ -145,7 +145,7 @@ async function obtenerEstado(client, camaId) {
 }
 
 // Cambia el estado de una cama o le asigna un paciente (con su internación). Devuelve { error } o { ok }
-async function editar(client, { camaId, estado, sexo, pacienteNuevo, usuarioId }) {
+async function editar(client, { camaId, estado, sexo, pacienteNuevo, motivo, usuarioId }) {
   const cama = await bloquearCama(client, camaId);
   if (!cama) return { error: 'cama_inexistente' };
 
@@ -195,13 +195,13 @@ async function editar(client, { camaId, estado, sexo, pacienteNuevo, usuarioId }
   );
 
   if (pacienteFinal && pacienteFinal !== ocupanteActual) {
-    await internarEnCama(client, { pacienteId: pacienteFinal, habitacionId, camaId, usuarioId });
+    await internarEnCama(client, { pacienteId: pacienteFinal, habitacionId, camaId, motivo, usuarioId });
   }
   return { ok: true };
 }
 
 // Registra la estadía del paciente que pasa a ocupar la cama
-async function internarEnCama(client, { pacienteId, habitacionId, camaId, usuarioId }) {
+async function internarEnCama(client, { pacienteId, habitacionId, camaId, motivo, usuarioId }) {
   // Si ya estaba internado pero sin cama, se le asigna a esa internación y no se abre otra
   const abierta = await client.query(
     "UPDATE internaciones SET habitacion_id = $2, cama_id = $3 WHERE paciente_id = $1 AND estado = 'activa'",
@@ -219,7 +219,7 @@ async function internarEnCama(client, { pacienteId, habitacionId, camaId, usuari
     VALUES ($1, $2, $3, $4, $5, $6, $7)
   `, [
     pacienteId, habitacionId, camaId,
-    derivacion ? derivacion.motivo_derivacion : 'Sin especificar',
+    motivo || (derivacion ? derivacion.motivo_derivacion : 'Sin especificar'),
     derivacion ? 'derivacion' : 'admision',
     derivacion ? derivacion.id : null,
     usuarioId

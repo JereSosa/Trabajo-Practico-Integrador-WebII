@@ -120,7 +120,16 @@ async function listarNombres(client) {
 async function listarSinCama(client) {
   const { rows } = await client.query(`
     SELECT id, nombre, dni, tipo_sangre, sexo, fecha_nacimiento,
-      (SELECT motivo_derivacion FROM derivaciones WHERE paciente_id = pacientes.id ORDER BY creado_en DESC LIMIT 1) as motivo_derivacion
+      -- Motivo sugerido para la internación: la derivación sin internar o, si no hay, el turno confirmado
+      COALESCE(
+        (SELECT d.motivo_derivacion FROM derivaciones d
+          WHERE d.paciente_id = pacientes.id
+            AND NOT EXISTS (SELECT 1 FROM internaciones i WHERE i.derivacion_id = d.id)
+          ORDER BY d.creado_en DESC, d.id DESC LIMIT 1),
+        (SELECT t.motivo_turno FROM turnos t
+          WHERE t.paciente_id = pacientes.id AND t.estado = 'pendiente'
+          ORDER BY t.fecha_turno, t.id LIMIT 1)
+      ) AS motivo_sugerido
     FROM pacientes
     WHERE NOT es_nn
       AND id NOT IN (SELECT paciente_id FROM camas WHERE paciente_id IS NOT NULL)

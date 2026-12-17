@@ -84,16 +84,24 @@ block contenido
             li
               strong Sexo:
               span#paciente-sexo.ml-1
-            li
+            li#paciente-motivo-fila
               strong Motivo:
               span#paciente-motivo.ml-1
 
         div#paciente-select.mb-4
+          //- Los nombres se repiten: se busca por nombre o DNI y cada opción muestra el DNI
+          label.text-sm.font-semibold(for="buscar-paciente") Buscar paciente (nombre o DNI)
+          input#buscar-paciente(type="search" autocomplete="off" placeholder="Ej.: Pérez o 30123456" class="w-full border rounded px-2 py-1 mb-2 text-black")
           label.text-sm.font-semibold(for="modal-paciente") Seleccionar Paciente
           select#modal-paciente(name="paciente_id" class="w-full border rounded px-2 py-1 text-black")
             option(value="") -- Seleccionar paciente --
             each p in pacientes_disponibles
-              option(value=p.id)= p.nombre
+              option(value=p.id data-busqueda=`${p.nombre} ${p.dni || ''}`.toLowerCase())= `${p.nombre} (${p.dni ? 'DNI ' + p.dni : 'sin DNI'})`
+          p#buscar-sin-resultados.hidden.text-sm.text-red-700.mt-1 Ningún paciente coincide con la búsqueda.
+          div#motivo-asignacion.hidden.mt-3
+            label.text-sm.font-semibold(for="modal-motivo") Motivo de internación
+            p.text-xs.text-gray-600 Viene del turno o la derivación del paciente; se puede corregir.
+            textarea#modal-motivo(name="motivo" rows="2" maxlength="2000" class="w-full border rounded px-2 py-1 text-black")
 
         div.flex.justify-between.mt-4
           button.edicion-cama(type="submit" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded") Guardar
@@ -287,8 +295,12 @@ block contenido
         document.getElementById('modal-id').value = id;
         document.getElementById('modal-estado').value = cama.estado;
         document.getElementById('modal-sexo').value = cama.sexo || '';
-        // Evita que quede elegido el paciente de una cama abierta antes
+        // Evita que quede elegido el paciente (o la búsqueda) de una cama abierta antes
         document.getElementById('modal-paciente').value = '';
+        document.getElementById('buscar-paciente').value = '';
+        filtrarPacientes('');
+        mostrarMotivo(null);
+        document.getElementById('paciente-motivo-fila').classList.remove('hidden');
         document.getElementById('modal-form').action = `/camas/${id}/edit`;
         const formBorrar = document.getElementById('delete-form');
         if (formBorrar) {
@@ -339,6 +351,7 @@ block contenido
         const paciente = window.pacientes_disponibles.find(p => String(p.id) === pacienteId);
         // Elegir un paciente ocupa la cama; quitarlo la vuelve a dejar libre
         document.getElementById('modal-estado').value = paciente ? 'ocupada' : 'libre_higienizada';
+        mostrarMotivo(paciente);
         if (!paciente) {
           document.getElementById('modal-sexo').value = '';
           document.getElementById('paciente-info').classList.add('hidden');
@@ -351,10 +364,45 @@ block contenido
           document.getElementById('paciente-sangre').textContent = paciente.tipo_sangre || '-';
           document.getElementById('paciente-edad').textContent = paciente.fecha_nacimiento ? calcularEdadJs(paciente.fecha_nacimiento) : '-';
           document.getElementById('paciente-sexo').textContent = paciente.sexo || '-';
-          document.getElementById('paciente-motivo').textContent = paciente.motivo_derivacion || 'Emergencia';
+          // El motivo se edita en el campo de abajo, no en la ficha resumida
+          document.getElementById('paciente-motivo-fila').classList.add('hidden');
           document.getElementById('paciente-nn').classList.add('hidden');
         }
       });
+
+      // Filtra las opciones por nombre o DNI (sin distinguir mayúsculas ni puntos del DNI)
+      function filtrarPacientes(texto) {
+        const buscado = texto.toLowerCase().replace(/\./g, '').trim();
+        const select = document.getElementById('modal-paciente');
+        let visibles = 0;
+        Array.from(select.options).forEach(function (op) {
+          if (!op.value) return;
+          const coincide = !buscado || op.dataset.busqueda.includes(buscado);
+          op.hidden = !coincide;
+          if (coincide) visibles++;
+        });
+        document.getElementById('buscar-sin-resultados').classList.toggle('hidden', !buscado || visibles > 0);
+        return visibles;
+      }
+
+      document.getElementById('buscar-paciente').addEventListener('input', function () {
+        const select = document.getElementById('modal-paciente');
+        filtrarPacientes(this.value);
+        const elegida = select.selectedOptions[0];
+        // Si el paciente elegido quedó fuera de la búsqueda se deselecciona
+        if (elegida && elegida.value && elegida.hidden) {
+          select.value = '';
+          select.dispatchEvent(new Event('change'));
+        }
+      });
+
+      // Motivo de internación: se precarga con el de la derivación o el turno del paciente y es editable
+      function mostrarMotivo(paciente) {
+        const motivo = document.getElementById('modal-motivo');
+        document.getElementById('motivo-asignacion').classList.toggle('hidden', !paciente);
+        motivo.required = !!paciente;
+        motivo.value = paciente ? (paciente.motivo_sugerido || '') : '';
+      }
 
       function calcularEdadJs(fecha) {
         const f = new Date(fecha);
