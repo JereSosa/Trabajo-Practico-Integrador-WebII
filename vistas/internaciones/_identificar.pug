@@ -24,7 +24,7 @@ section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
 
   h3.font-semibold.mb-2 Es la primera vez
   p.text-xs.text-gray-400.mb-3 Si el DNI resulta ser de un paciente registrado, se vincula con él.
-  form(method="POST" action=`/internaciones/${f.id}/identificar`)
+  form(data-borrador="identificar" method="POST" action=`/internaciones/${f.id}/identificar`)
     .grid.gap-4.mb-4(class="grid-cols-1 md:grid-cols-2")
       div
         label.text-sm.font-semibold.block.mb-1(for="idn-nombre") Nombre completo *

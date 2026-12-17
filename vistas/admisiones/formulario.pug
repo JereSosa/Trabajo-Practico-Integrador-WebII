@@ -34,7 +34,7 @@ block contenido
           span.bg-indigo-600.text-white.text-xs.font-bold.px-2.py-1.rounded Paciente nuevo
           |  Es su primera atención: se creará la cuenta del paciente.
 
-      form#form-admision(action="/admisiones" method="post" class="space-y-4")
+      form#form-admision(data-borrador=`admision-${dni}` action="/admisiones" method="post" class="space-y-4")
         input(type="hidden" name="dni" value=dni)
 
         fieldset.space-y-4

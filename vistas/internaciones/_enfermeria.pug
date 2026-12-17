@@ -3,7 +3,7 @@ if puede.enfermeria
   section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
     h2.text-xl.font-bold.mb-4.text-blue-300 Evaluaciones de enfermería
 
-    form.mb-6.border.border-gray-600.rounded.p-4(method="POST" action=`/internaciones/${f.id}/enfermeria?modo=cargar`)
+    form.mb-6.border.border-gray-600.rounded.p-4(data-borrador="enfermeria" method="POST" action=`/internaciones/${f.id}/enfermeria?modo=cargar`)
       h3.font-semibold.mb-3 Nueva evaluación de enfermería
       p.text-xs.text-gray-400.mb-3 Los signos marcados con * son obligatorios. Tocá un valor frecuente o escribí el medido; al lado se ve en qué rango cae (referencia para adultos, se guarda el valor exacto).
       .grid.gap-4.mb-4(class="grid-cols-1 md:grid-cols-2 lg:grid-cols-3")

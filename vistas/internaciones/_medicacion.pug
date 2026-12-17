@@ -3,7 +3,7 @@ if puede.medicacion
   section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
     h2.text-xl.font-bold.mb-4.text-blue-300 Medicación
 
-    form.mb-6.border.border-gray-600.rounded.p-4(method="POST" action=`/internaciones/${f.id}/medicaciones?modo=cargar`)
+    form.mb-6.border.border-gray-600.rounded.p-4(data-borrador="medicacion" method="POST" action=`/internaciones/${f.id}/medicaciones?modo=cargar`)
       h3.font-semibold.mb-1 Indicar medicación
       p.text-xs.text-gray-400.mb-2 Elegí un medicamento frecuente y se completan la dosis, la vía y la frecuencia habituales (podés cambiarlas), o escribí otro.
       +atajos('medic-nombre', OPCIONES.MEDICAMENTOS, 'medicamento')

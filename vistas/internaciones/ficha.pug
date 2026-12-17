@@ -131,7 +131,7 @@ block contenido
         | Todavía no se registraron antecedentes de este paciente.
     - const campos = [['enfermedades_previas', 'Enfermedades previas'], ['cirugias', 'Cirugías'], ['alergias', 'Alergias'], ['medicacion_habitual', 'Medicación habitual'], ['antecedentes_familiares', 'Antecedentes familiares']]
     if modo === 'cargar' && puede.antecedentes
-      form(method="POST" action=`/internaciones/${f.id}/antecedentes?modo=cargar`)
+      form(data-borrador="antecedentes" method="POST" action=`/internaciones/${f.id}/antecedentes?modo=cargar`)
         .grid.gap-4(class="grid-cols-1 md:grid-cols-2")
           each c in campos
             div
