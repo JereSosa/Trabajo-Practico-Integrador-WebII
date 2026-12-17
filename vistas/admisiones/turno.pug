@@ -8,7 +8,7 @@ block contenido
       i.fas.fa-times.text-xl
 
     h1.text-2xl.font-bold.mb-2 Pedir turno
-    p.text-sm.text-gray-600.mb-6 Proponé el día y la hora que preferís. Admisión revisa el pedido y lo confirma; el día del turno acercate con tu DNI.
+    p.text-sm.text-gray-600.mb-6 Elegí el médico y uno de sus horarios libres. Admisión revisa el pedido y lo confirma; el día del turno acercate con tu DNI.
     if pacienteSeleccionado
       div(class="bg-green-100 text-green-800 font-semibold px-4 py-2 rounded mb-4 border border-green-300 shadow")
         i.fas.fa-user-check.mr-2
@@ -67,16 +67,27 @@ block contenido
           option(value="M" selected=(pacienteSeleccionado && pacienteSeleccionado.sexo === "M")) Masculino
           option(value="F" selected=(pacienteSeleccionado && pacienteSeleccionado.sexo === "F")) Femenino
 
-      div(class="grid grid-cols-1 md:grid-cols-2 gap-4")
-        div
-          label.block.text-sm.font-medium(for="fecha_turno") Fecha y hora que preferís:
-          input#fecha_turno(type="datetime-local" name="fecha_turno" required min=minimoTurno class="w-full border p-2 rounded text-gray-900 focus:ring-2 focus:ring-blue-400")
+      //- Turno: especialidad -> médico (con su horario) -> día -> horarios libres. De lunes a viernes, de 08:00 a 21:00
+      fieldset.space-y-3.border.border-gray-300.rounded.p-4
+        legend.text-sm.font-semibold.px-1 Tu turno (lunes a viernes, de 08:00 a 21:00, turnos de 30 minutos)
         div
           label.block.text-sm.font-medium(for="especialidad") Especialidad:
           select#especialidad(name="especialidad" required class="w-full border p-2 rounded text-gray-900 focus:ring-2 focus:ring-blue-400")
             option(value="" disabled selected) Seleccioná…
             each e in especialidades
               option(value=e)= e
+        div#bloque-medicos.hidden
+          p.block.text-sm.font-medium.mb-1 Médico:
+          div#lista-medicos.space-y-1(role="radiogroup" aria-label="Médico")
+          p#sin-medicos.hidden.text-sm.text-red-700 No hay médicos con horario para esa especialidad.
+        div#bloque-dia.hidden
+          label.block.text-sm.font-medium(for="dia_turno") Día:
+          input#dia_turno(type="date" min=hoy required class="w-full border p-2 rounded text-gray-900 focus:ring-2 focus:ring-blue-400")
+        div#bloque-horas.hidden
+          p.block.text-sm.font-medium.mb-1 Horarios libres:
+          div#lista-horas.flex.flex-wrap.gap-2(role="radiogroup" aria-label="Horario")
+          p#sin-horas.hidden.text-sm.text-red-700
+        input#fecha_turno(type="hidden" name="fecha_turno")
 
       div
         label.block.text-sm.font-medium(for="motivo_turno") Motivo del Turno:
@@ -95,6 +106,73 @@ block contenido
         tab.click();
       }
     }
+
+    // Elegir turno: trae los médicos de la especialidad y los horarios libres del médico ese día
+    document.addEventListener('DOMContentLoaded', () => {
+      const $ = id => document.getElementById(id);
+      const especialidad = $('especialidad'), dia = $('dia_turno'), oculto = $('fecha_turno');
+      const parametros = new URLSearchParams(location.search);
+      let medicoPrevio = parametros.get('medico');
+      if (parametros.get('dia') && !dia.value) dia.value = parametros.get('dia');
+      const pedir = url => fetch(url, { headers: { Accept: 'application/json' } }).then(r => r.json());
+      // Si se cambia de opción antes de que llegue la respuesta, la respuesta vieja se descarta
+      let pedidoHoras = 0, pedidoMedicos = 0;
+      const medicoElegido = () => { const r = document.querySelector('input[name="medico_id"]:checked'); return r ? r.value : ''; };
+      const opcion = (nombre, valor, texto, clase) => {
+        const label = document.createElement('label');
+        label.className = clase;
+        const input = document.createElement('input');
+        input.type = 'radio'; input.name = nombre; input.value = valor; input.required = true;
+        const span = document.createElement('span');
+        span.textContent = texto;
+        label.append(input, span);
+        return label;
+      };
+
+      async function cargarHoras() {
+        oculto.value = '';
+        const lista = $('lista-horas');
+        lista.replaceChildren();
+        $('sin-horas').classList.add('hidden');
+        const listo = medicoElegido() && dia.value;
+        $('bloque-horas').classList.toggle('hidden', !listo);
+        if (!listo) return;
+        const numero = ++pedidoHoras;
+        const datos = await pedir('/turno/horarios?medico=' + encodeURIComponent(medicoElegido()) + '&fecha=' + encodeURIComponent(dia.value));
+        if (numero !== pedidoHoras) return;
+        if (datos.error || !datos.horas.length) {
+          $('sin-horas').textContent = datos.error || 'No quedan horarios libres ese día con ese médico: probá otro día.';
+          $('sin-horas').classList.remove('hidden');
+          return;
+        }
+        datos.horas.forEach(h => lista.append(opcion('hora_turno', h, h, 'flex items-center gap-1 border border-gray-300 rounded px-2 py-1 cursor-pointer text-sm')));
+      }
+
+      async function cargarMedicos() {
+        const lista = $('lista-medicos');
+        lista.replaceChildren();
+        $('bloque-medicos').classList.toggle('hidden', !especialidad.value);
+        $('bloque-dia').classList.add('hidden');
+        if (!especialidad.value) return;
+        const numero = ++pedidoMedicos;
+        const { medicos = [] } = await pedir('/turno/medicos?especialidad=' + encodeURIComponent(especialidad.value));
+        if (numero !== pedidoMedicos) return;
+        $('sin-medicos').classList.toggle('hidden', medicos.length > 0);
+        medicos.forEach(m => lista.append(opcion('medico_id', m.id, m.nombre + ' (' + m.especialidad + ') · ' + m.horario, 'flex items-center gap-2 text-sm cursor-pointer')));
+        $('bloque-dia').classList.toggle('hidden', !medicos.length);
+        // Si el pedido volvió con error, se vuelve a elegir el mismo médico
+        const previo = medicoPrevio && lista.querySelector('input[value="' + CSS.escape(medicoPrevio) + '"]');
+        if (previo) previo.checked = true;
+        medicoPrevio = null;
+        cargarHoras();
+      }
+
+      especialidad.addEventListener('change', cargarMedicos);
+      $('lista-medicos').addEventListener('change', cargarHoras);
+      dia.addEventListener('change', cargarHoras);
+      $('lista-horas').addEventListener('change', e => { oculto.value = dia.value + 'T' + e.target.value; });
+      if (especialidad.value) cargarMedicos();
+    });
 
     document.addEventListener('DOMContentLoaded', () => {
       const form = document.getElementById('form-nuevo');

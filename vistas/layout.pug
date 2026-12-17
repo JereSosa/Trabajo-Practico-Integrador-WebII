@@ -260,6 +260,11 @@ html(lang="es")
               option(value="" disabled selected) Seleccioná…
               each e in ESPECIALIDADES
                 option(value=e)= e
+            label.block.mb-1(for="rs-franja") Horario de turnos (solo médicos):
+            select(id="rs-franja" name="franja" required class="w-full border p-2 rounded")
+              option(value="" disabled selected) Seleccioná…
+              each f, clave in FRANJAS
+                option(value=clave)= `${f.nombre} (${f.desde} a ${f.hasta})`
           label.block.mb-1(for="rs-codigo_registro") Código de registro:
           input(type="password" id="rs-codigo_registro" name="codigo_registro" required class="w-full border p-2 rounded")
           button(type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded")
@@ -411,6 +416,7 @@ html(lang="es")
           const esMedico = selRol.value === 'medico';
           $('rs-bloque-especialidad').classList.toggle('hidden', !esMedico);
           $('rs-especialidad').required = esMedico;
+          $('rs-franja').required = esMedico;
         });
 
         // Auto-cerrar el aviso después de 6 segundos

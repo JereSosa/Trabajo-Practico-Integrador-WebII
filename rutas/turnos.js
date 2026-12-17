@@ -1,5 +1,5 @@
 const express = require('express');
-const { medicoOAdmision, soloAdmision, soloMedico, soloPaciente } = require('../middlewares/auth');
+const { medicoOAdmision, soloAdmision, soloMedico, soloPaciente, requiereRol } = require('../middlewares/auth');
 const turnos = require('../controladores/turnos');
 
 const router = express.Router();
@@ -7,6 +7,9 @@ const router = express.Router();
 // Turnos del paciente
 router.get('/turno', soloPaciente, turnos.formulario);
 router.post('/turno-nuevo', soloPaciente, turnos.crear);
+// Médicos y horarios libres (los usa el formulario del paciente y la agenda de admisión)
+router.get('/turno/medicos', requiereRol('paciente', 'admision'), turnos.medicosDisponibles);
+router.get('/turno/horarios', requiereRol('paciente', 'admision'), turnos.horariosDisponibles);
 router.get('/mis-turnos', soloPaciente, turnos.misTurnos);
 router.post('/mis-turnos/:id/cancelar', soloPaciente, turnos.cancelarPropio);
 

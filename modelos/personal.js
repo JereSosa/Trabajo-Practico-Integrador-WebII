@@ -18,10 +18,10 @@ async function existe(client, usuario, email) {
 }
 
 // La contraseña llega ya convertida en hash. Devuelve el id creado
-async function registrar(client, { nombre, usuario, email, hash, especialidad, rol }) {
+async function registrar(client, { nombre, usuario, email, hash, especialidad, franja = null, rol }) {
   const { rows } = await client.query(
-    'INSERT INTO medicos (nombre, usuario, email, password, especialidad, rol) VALUES ($1, $2, lower(trim($3)), $4, $5, $6) RETURNING id',
-    [nombre, usuario, email, hash, especialidad, rol]
+    'INSERT INTO medicos (nombre, usuario, email, password, especialidad, franja, rol) VALUES ($1, $2, lower(trim($3)), $4, $5, $6, $7) RETURNING id',
+    [nombre, usuario, email, hash, especialidad, franja, rol]
   );
   return rows[0].id;
 }
