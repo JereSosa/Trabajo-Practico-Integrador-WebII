@@ -7,35 +7,33 @@ block contenido
 
     h1.text-2xl.font-bold.mb-6 Derivación Médica
 
+    //- Solo se derivan los pacientes que el médico atiende ahora o tiene asignados
+    if !pacientes.length
+      p.bg-yellow-100.text-yellow-900.rounded.p-3.mb-4(role="status")
+        | No tenés pacientes para derivar: aparecen los internados que estás tratando y los que tienen un turno con vos (reservado, confirmado o atendido hoy).
     form#form-derivacion(action="/derivacion-nuevo" method="post" class="space-y-4")
-      // Paciente registrado
+      // Paciente que atiende o tiene asignado
       div
-        label.block.text-sm.font-medium Paciente:
-        select(name="paciente_id" required class="w-full border p-2 rounded focus:ring-2 focus:ring-green-400")
+        label.block.text-sm.font-medium(for="der-paciente") Paciente:
+        select#der-paciente(name="paciente_id" required class="w-full border p-2 rounded focus:ring-2 focus:ring-green-400")
           option(value="" disabled selected) Seleccionar paciente…
           each p in pacientes
-            option(value=p.id)= p.nombre
+            option(value=p.id)= `${p.nombre} (${p.dni ? 'DNI ' + p.dni : 'sin DNI'})`
 
-      // Médico derivante
+      // Médico derivante (viene elegido quien está usando el sistema)
       div
-        label.block.text-sm.font-medium Médico derivante:
-        select(name="medico_id" required class="w-full border p-2 rounded focus:ring-2 focus:ring-green-400")
-          option(value="" disabled selected) Seleccionar médico…
+        label.block.text-sm.font-medium(for="der-medico") Médico derivante:
+        select#der-medico(name="medico_id" required class="w-full border p-2 rounded focus:ring-2 focus:ring-green-400")
           each m in medicos
-            option(value=m.id)= m.nombre
+            option(value=m.id selected=m.id === yo)= `${m.nombre} (${m.especialidad || 'sin especialidad'})`
 
-      // Especialidad derivada
+      // Especialidad derivada (la misma lista que usan los turnos y el personal)
       div
-        label.block.text-sm.font-medium Especialidad derivada:
-        select(name="especialidad_derivacion" required class="w-full border p-2 rounded focus:ring-2 focus:ring-green-400")
+        label.block.text-sm.font-medium(for="der-especialidad") Especialidad derivada:
+        select#der-especialidad(name="especialidad_derivacion" required class="w-full border p-2 rounded focus:ring-2 focus:ring-green-400")
           option(value="" disabled selected) Seleccionar especialidad…
-          option(value="traumatología") Traumatología
-          option(value="otorrinolaringología") Otorrinolaringología
-          option(value="cardiología") Cardiología
-          option(value="gastroenterología") Gastroenterología
-          option(value="neurología") Neurología
-          option(value="neumonología") Neumonología
-          option(value="urología") Urología
+          each e in especialidades
+            option(value=e)= e
 
       // Motivo de derivación
       div

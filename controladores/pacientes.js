@@ -1,13 +1,25 @@
 const pool = require('../configuracion/conexionBD');
 const emergencias = require('../modelos/emergencias');
 const pacientes = require('../modelos/pacientes');
+const personal = require('../modelos/personal');
 const { conCampo } = require('../utilidades/redirigir');
 
 // Mostrar pacientes y emergencias
+// Pestañas del médico: sus pacientes, los de su especialidad y todos
+const PESTANAS = ['mios', 'especialidad', 'todos'];
+
 async function listar(req, res, next) {
   try {
+    const usuario = req.session.usuario;
+    const medico = usuario.rol === 'medico' ? await personal.buscarMedico(pool, usuario.id) : null;
+    const todos = await pacientes.listar(pool, medico);
+    const pestana = medico ? (PESTANAS.includes(req.query.ver) ? req.query.ver : 'mios') : 'todos';
+    const lista = pestana === 'mios' ? todos.filter(p => p.es_mio) : pestana === 'especialidad' ? todos.filter(p => p.de_especialidad) : todos;
     res.render("pacientes/index", {
-      pacientes: await pacientes.listar(pool),
+      pacientes: lista,
+      pestana,
+      medico,
+      cantidades: medico && { mios: todos.filter(p => p.es_mio).length, especialidad: todos.filter(p => p.de_especialidad).length, todos: todos.length },
       emergencias: await emergencias.listarRecientes(pool),
       showSidebar: false,
       success: req.query.success,

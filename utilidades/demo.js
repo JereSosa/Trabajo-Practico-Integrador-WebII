@@ -13,14 +13,14 @@ const personal = [
   { rol: 'enfermero', usuario: 'enfermero2', nombre: 'Tomás Ledesma' },
   // Dos médicos por especialidad: el 1 atiende a la mañana y el 2 a la tarde
   ...[
-    ['clinica', 'Clínica médica', 'Dr. Juan Pérez', 'Dra. Laura Gómez'],
-    ['cardiologia', 'Cardiología', 'Dra. María López', 'Dr. Diego Fernández'],
-    ['traumatologia', 'Traumatología', 'Dr. Carlos Ruiz', 'Dra. Sofía Molina'],
-    ['pediatria', 'Pediatría', 'Dra. Ana Torres', 'Dr. Pablo Herrera'],
-    ['ginecologia', 'Ginecología y obstetricia', 'Dra. Lucía Sánchez', 'Dra. Valeria Castro'],
-    ['cirugia', 'Cirugía general', 'Dr. Martín Romero', 'Dra. Gabriela Díaz'],
-    ['neumonologia', 'Neumonología', 'Dr. Ricardo Silva', 'Dra. Carolina Acosta'],
-    ['urologia', 'Urología', 'Dr. Federico Ríos', 'Dra. Natalia Benítez']
+    ['clinica', 'Clínica médica', 'Juan Pérez', 'Laura Gómez'],
+    ['cardiologia', 'Cardiología', 'María López', 'Diego Fernández'],
+    ['traumatologia', 'Traumatología', 'Carlos Ruiz', 'Sofía Molina'],
+    ['pediatria', 'Pediatría', 'Ana Torres', 'Pablo Herrera'],
+    ['ginecologia', 'Ginecología y obstetricia', 'Lucía Sánchez', 'Valeria Castro'],
+    ['cirugia', 'Cirugía general', 'Martín Romero', 'Gabriela Díaz'],
+    ['neumonologia', 'Neumonología', 'Ricardo Silva', 'Carolina Acosta'],
+    ['urologia', 'Urología', 'Federico Ríos', 'Natalia Benítez']
   ].flatMap(([clave, especialidad, manana, tarde]) => [
     { rol: 'medico', usuario: `${clave}1`, nombre: manana, especialidad, franja: 'manana' },
     { rol: 'medico', usuario: `${clave}2`, nombre: tarde, especialidad, franja: 'tarde' }

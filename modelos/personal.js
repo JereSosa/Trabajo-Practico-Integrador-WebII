@@ -1,7 +1,7 @@
 // Personal del hospital (tabla medicos): médicos, enfermeros y admisión.
 
 async function listarMedicos(client) {
-  const { rows } = await client.query("SELECT id, nombre FROM medicos WHERE rol = 'medico' ORDER BY nombre");
+  const { rows } = await client.query("SELECT id, nombre, especialidad FROM medicos WHERE rol = 'medico' ORDER BY nombre");
   return rows;
 }
 
@@ -26,4 +26,9 @@ async function registrar(client, { nombre, usuario, email, hash, especialidad, f
   return rows[0].id;
 }
 
-module.exports = { listarMedicos, buscarPorUsuario, existe, registrar };
+async function buscarMedico(client, id) {
+  const { rows } = await client.query("SELECT id, nombre, especialidad FROM medicos WHERE id = $1 AND rol = 'medico'", [id]);
+  return rows[0] || null;
+}
+
+module.exports = { listarMedicos, buscarMedico, buscarPorUsuario, existe, registrar };
