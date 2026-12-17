@@ -87,20 +87,21 @@ async function buscarPorId(client, pacienteId) {
   return rows[0] || null;
 }
 
+// El email no distingue mayúsculas: Ana@Mail.com y ana@mail.com son la misma cuenta
 async function buscarPorEmail(client, email) {
-  const { rows } = await client.query('SELECT * FROM pacientes WHERE email = $1', [email]);
+  const { rows } = await client.query('SELECT * FROM pacientes WHERE lower(email) = lower(trim($1))', [email]);
   return rows[0] || null;
 }
 
 async function existeEmail(client, email) {
-  const { rowCount } = await client.query('SELECT 1 FROM pacientes WHERE email = $1', [email]);
+  const { rowCount } = await client.query('SELECT 1 FROM pacientes WHERE lower(email) = lower(trim($1))', [email]);
   return rowCount > 0;
 }
 
 // Cuenta nueva desde el registro: la contraseña llega ya convertida en hash
 async function registrar(client, { nombre, email, hash, telefono, sexo }) {
   await client.query(
-    'INSERT INTO pacientes (nombre, email, password, telefono, sexo) VALUES ($1, $2, $3, $4, $5)',
+    'INSERT INTO pacientes (nombre, email, password, telefono, sexo) VALUES ($1, lower(trim($2)), $3, $4, $5)',
     [nombre, email, hash, telefono, sexo]
   );
 }
