@@ -41,7 +41,7 @@ Instalación y configuración
 
 ## Restaurar la base
 
-El respaldo `hospital.sql` (en la raíz) crea todo el esquema (tablas, claves foráneas, CHECK, índices y comentarios) y carga los datos de prueba. Está armado con el esquema original más las migraciones 001 a 012, y las deja registradas en `migraciones_aplicadas`.
+El respaldo `hospital.sql` (en la raíz) crea todo el esquema (tablas, claves foráneas, CHECK, índices y comentarios) y carga los datos de prueba. Está armado con el esquema original más las migraciones 001 a 013, y las deja registradas en `migraciones_aplicadas`.
 
 1. Crear una base nueva y cargar el respaldo:
 
@@ -62,6 +62,12 @@ Todos usan la contraseña `Hospital2026`. El personal ingresa por "Ingresar" > p
 | Admisión | `admision` o `admision@hospital.com` | Admitir por DNI, cargar el DNI de los pacientes, aprobar o rechazar pedidos de turno y reservarlos a un médico, habitaciones, camas y alas, pacientes (editar y eliminar), identificar NN, trasladar y cancelar internaciones. No ve lo clínico. |
 | Paciente | `paciente@hospital.com` | Portal del paciente: pedir y cancelar turnos, mi perfil y mi historial. Tiene un turno confirmado cargado. |
 
+### Datos de demostración
+
+`pnpm run demo` borra todos los datos y carga un hospital de ejemplo (es el que está en producción): admisión, 2 enfermeros, 2 médicos por especialidad (`clinica1` de mañana y `clinica2` de tarde, `cardiologia1`, `cardiologia2`, etc.) y 10 pacientes (`paciente1@hospital.com` a `paciente10@hospital.com`) en situaciones distintas: internados, con alta, esperando turno o sin nada. Contraseña: `Hospital2026`.
+
+El panel **Developer** (abajo a la izquierda) lista todas esas cuentas. Como muestra contraseñas, solo aparece en local o en Vercel con la variable `MODO_DEMO=1`.
+
 ## Estructura del proyecto
 
 ```
@@ -72,7 +78,8 @@ modelos/                SQL y reglas del hospital (camas, admisión, internacion
 vistas/                 Plantillas Pug (layout.pug es la base compartida)
 middlewares/auth.js     Control de acceso por rol: requiereRol, soloMedico, soloAdmision, soloPaciente, personal y combinaciones
 configuracion/          Conexión a PostgreSQL (conexionBD.js, ssl.js) y store de sesiones (sesionStore.js)
-utilidades/             Formato de fechas, nombres que se muestran en las vistas y redirecciones
+utilidades/             Formato de fechas, nombres que se muestran en las vistas, redirecciones y datos de demostración
+scripts/                migrar.js (aplica migraciones) y datos-demo.js (carga el hospital de ejemplo)
 migraciones/            Cambios de la base, numerados (los aplica scripts/migrar.js)
 hospital.sql            Respaldo de la base: esquema completo y datos de prueba
 ```
@@ -161,7 +168,7 @@ Los estados, la fecha, el médico y quién aprobó viven en la tabla `turnos` (m
 
 ## Permisos por rol
 
-El control está en el servidor (`middlewares/auth.js`, un middleware por ruta); las vistas solo ocultan lo que el rol no puede usar. Sin el rol correcto, los GET redirigen a `/inicio?error=acceso_denegado` y el resto de los métodos responden 403. Las sesiones viejas con rol `doctor` se tratan como médico.
+El control está en el servidor (`middlewares/auth.js`, un middleware por ruta); las vistas solo ocultan lo que el rol no puede usar. Sin el rol correcto, los GET redirigen a `/inicio?error=acceso_denegado` y el resto de los métodos responden 403.
 
 | Función | Médico | Enfermero | Admisión | Paciente |
 |---|:-:|:-:|:-:|:-:|
@@ -194,7 +201,8 @@ Entre paréntesis, quién puede usarlos (M = médico, E = enfermero, A = admisi�
 - **Pacientes y admisión:** `GET /pacientes` (M, A), `GET /pacientes/:id/editar`, `POST /pacientes/:id` y `POST /pacientes/:id/eliminar` (A), `GET /admisiones` y `POST /admisiones` (A).
 - **Habitaciones:** `GET /habitaciones` (M, E, A), `POST /camas/:id/edit` (M, E con restricciones, A), `POST /camas/:id/alta` (M), `POST /habitaciones`, `POST /habitaciones/:id/delete`, `POST /camas`, `POST /camas/:id/delete`, `GET /alas`, `POST /alas`, `POST /alas/:id/edit` y `POST /alas/:id/delete` (A).
 - **Ficha de internación:** `GET /internaciones/:id` (M, E, A), `POST /internaciones/:id/antecedentes` y `.../enfermeria` (M, E), `.../evaluacion-medica`, `.../estudios`, `.../medicaciones`, `POST /estudios/:id/resultado`, `POST /estudios/:id/cancelar` y `POST /medicaciones/:id/suspender` (M), `.../cancelar`, `.../identificar`, `.../vincular` y `.../trasladar` (M, A).
-- **Derivaciones e historial (M):** `GET /derivacion`, `POST /derivacion-nuevo`, `GET /historial`, `GET /historial/:id`.
+- **Derivaciones e historial (M):** `GET /derivacion`, `POST /derivacion-nuevo`, `GET /historial`, `GET /historial/:id`. El médico solo deriva a los pacientes que atiende (internados que trata o con un turno suyo reservado, confirmado o atendido hoy).
+- **Pestañas de `/pacientes` para el médico:** `?ver=mios` (sus pacientes), `?ver=especialidad` (pidieron o tuvieron turno de su especialidad, fueron derivados a ella o los evaluó un médico de ella) y `?ver=todos`.
 - **API (M):** `GET /api/pacientes-con-turno`, `GET /test-db`.
 
 ## Informe: problemas encontrados y cómo los resolví

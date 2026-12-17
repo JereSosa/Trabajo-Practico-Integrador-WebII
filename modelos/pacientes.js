@@ -25,9 +25,34 @@ function validarContacto(body) {
 }
 
 // Lista general: motivo de atención, médico derivante y ubicación de cada paciente
-async function listar(client) {
+// Pacientes de un médico ($1 = id del médico): los que está atendiendo ahora o tiene asignados.
+//  - internados con alguna evaluación, medicación o estudio indicado por él
+//  - con un turno suyo reservado o confirmado, o que atendió hoy
+const ZONA = 'America/Argentina/Buenos_Aires';
+const SQL_ASIGNADOS = `(
+  EXISTS (SELECT 1 FROM internaciones i WHERE i.paciente_id = p.id AND i.estado = 'activa' AND (
+    EXISTS (SELECT 1 FROM evaluaciones_medicas e WHERE e.internacion_id = i.id AND e.medico_id = $1)
+    OR EXISTS (SELECT 1 FROM medicaciones m WHERE m.internacion_id = i.id AND m.indicada_por = $1)
+    OR EXISTS (SELECT 1 FROM estudios s WHERE s.internacion_id = i.id AND s.solicitado_por = $1)))
+  OR EXISTS (SELECT 1 FROM turnos t WHERE t.paciente_id = p.id AND t.medico_id = $1 AND (
+    t.estado IN ('reservado', 'pendiente')
+    OR (t.estado = 'atendido' AND (t.atendido_en AT TIME ZONE '${ZONA}')::date = (now() AT TIME ZONE '${ZONA}')::date)))
+)`;
+// Pacientes de una especialidad ($2): pidieron o tuvieron turno de ella, fueron derivados a ella
+// o los evaluó en una internación un médico de esa especialidad
+const SQL_ESPECIALIDAD = `(
+  EXISTS (SELECT 1 FROM turnos t WHERE t.paciente_id = p.id AND lower(t.especialidad) = lower($2) AND t.estado NOT IN ('rechazado', 'cancelado'))
+  OR EXISTS (SELECT 1 FROM derivaciones dv WHERE dv.paciente_id = p.id AND lower(dv.especialidad_derivacion) = lower($2))
+  OR EXISTS (SELECT 1 FROM internaciones i JOIN evaluaciones_medicas e ON e.internacion_id = i.id JOIN medicos me ON me.id = e.medico_id
+             WHERE i.paciente_id = p.id AND me.especialidad = $2)
+)`;
+
+// Lista de pacientes. Si se pasa el médico, cada fila dice si es suyo (es_mio) y si es de su especialidad (de_especialidad)
+async function listar(client, medico = null) {
   const { rows } = await client.query(`
     SELECT p.id, p.nombre, p.telefono, p.es_nn, p.dni,
+           ${medico ? SQL_ASIGNADOS : 'false'} AS es_mio,
+           ${medico ? SQL_ESPECIALIDAD : 'false'} AS de_especialidad,
            (p.dni IS NULL AND NOT p.es_nn) AS incompleto,
            m.nombre AS medico_derivante,
            COALESCE(
@@ -46,8 +71,19 @@ async function listar(client) {
     LEFT JOIN alas a ON a.id = h.ala_id
     GROUP BY p.id, m.nombre, c.id, h.nombre, a.nombre
     ORDER BY (p.dni IS NULL AND NOT p.es_nn) DESC, p.id;
-  `);
+  `, medico ? [medico.id, medico.especialidad || ''] : []);
   return rows;
+}
+
+// Pacientes que el médico atiende ahora o tiene asignados (los únicos que puede derivar)
+async function listarAsignados(client, medicoId) {
+  const { rows } = await client.query(`SELECT p.id, p.nombre, p.dni FROM pacientes p WHERE ${SQL_ASIGNADOS} ORDER BY p.nombre`, [medicoId]);
+  return rows;
+}
+
+async function esAsignado(client, pacienteId, medicoId) {
+  const { rowCount } = await client.query(`SELECT 1 FROM pacientes p WHERE p.id = $2 AND ${SQL_ASIGNADOS}`, [medicoId, pacienteId]);
+  return rowCount === 1;
 }
 
 // Paciente con su derivación y ubicación actual, o null si no existe
@@ -113,11 +149,6 @@ async function registrar(client, { nombre, email, hash, telefono, sexo }) {
 async function contarIncompletos(client) {
   const { rows } = await client.query('SELECT count(*)::int AS n FROM pacientes WHERE dni IS NULL AND NOT es_nn');
   return rows[0].n;
-}
-
-async function listarNombres(client) {
-  const { rows } = await client.query('SELECT id, nombre FROM pacientes ORDER BY nombre');
-  return rows;
 }
 
 // Pacientes identificados que no ocupan una cama (los que se pueden internar)
@@ -305,6 +336,6 @@ async function obtenerHistorial(client, pacienteId) {
 }
 
 module.exports = {
-  listar, buscarParaEditar, eliminar, buscarPorId, buscarPorEmail, existeEmail, registrar, listarNombres, contarIncompletos, listarSinCama, completarDatos, validarEdicion, actualizarPaciente,
+  listar, listarAsignados, esAsignado, buscarParaEditar, eliminar, buscarPorId, buscarPorEmail, existeEmail, registrar, contarIncompletos, listarSinCama, completarDatos, validarEdicion, actualizarPaciente,
   validarContacto, actualizarContacto, obtenerPerfil, obtenerHistorial
 };

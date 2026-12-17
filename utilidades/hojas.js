@@ -37,4 +37,4 @@ function armarHojas({ fechaIngreso, enfermeria = [], medicas = [], estudios = []
     .sort((a, b) => b.clave.localeCompare(a.clave));
 }
 
-module.exports = { armarHojas, diaDe };
+module.exports = { armarHojas };

@@ -47,4 +47,4 @@ function leerObraSocial(body, { obligatoria = true } = {}) {
   return { valor };
 }
 
-module.exports = { OBRAS_SOCIALES, OTRA, leerObraSocial };
+module.exports = { OBRAS_SOCIALES, leerObraSocial };

@@ -12,6 +12,16 @@ block contenido
       i.fas.fa-id-card.mr-2
       | #{incompletos === 1 ? 'Hay 1 paciente' : 'Hay ' + incompletos + ' pacientes'} sin DNI. Están arriba de la lista: tocá Editar para cargarlo.
 
+  //- Médico: sus pacientes, los de su especialidad y todos
+  if medico
+    - const pestanas = [['mios', 'Mis pacientes', 'Internados que estás tratando y pacientes con un turno tuyo (reservado, confirmado o atendido hoy).'], ['especialidad', `${medico.especialidad}`, `Pacientes que pidieron o tuvieron turno de ${medico.especialidad}, fueron derivados a ella o los evaluó un médico de ${medico.especialidad}.`], ['todos', 'Todos', 'Todos los pacientes del hospital.']]
+    nav.flex.flex-wrap.gap-2.mb-2(aria-label="Pacientes")
+      each t in pestanas
+        a(href=`/pacientes?ver=${t[0]}` aria-current=pestana === t[0] ? 'page' : false class=`px-4 py-2 rounded font-semibold ${pestana === t[0] ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-200 hover:bg-gray-600'}`)
+          | #{t[1]}
+          span(class="ml-2 text-xs bg-gray-900 bg-opacity-40 px-2 py-0.5 rounded-full")= cantidades[t[0]]
+    p.text-sm.text-gray-300.mb-4= pestanas.find(t => t[0] === pestana)[2]
+
   if pacientes.length
     table.table-auto.w-full.text-sm.text-left.text-white.border
       thead
@@ -55,6 +65,10 @@ block contenido
               if usuario.rol === 'admision'
                 form(method="post" action=`/pacientes/${p.id}/eliminar` style="display:inline" onsubmit="return confirm('¿Eliminar a este paciente? Esta acción no se puede deshacer.')")
                   button(type="submit" class="text-red-400 hover:underline") Eliminar
+  else if medico && pestana === 'mios'
+    p.text-white No tenés pacientes asignados ahora. Mirá la pestaña de tu especialidad o la de todos.
+  else if medico && pestana === 'especialidad'
+    p.text-white No hay pacientes de #{medico.especialidad} por ahora.
   else
     p.text-white No hay pacientes registrados.
 
