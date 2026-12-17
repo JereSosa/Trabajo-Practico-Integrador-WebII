@@ -1,7 +1,9 @@
 //- Borradores de formularios: lo escrito y no guardado no se pierde, y el campo rechazado por el servidor queda marcado.
 //- Cada form(data-borrador) guarda sus cambios en sessionStorage (solo esta pestaña) por usuario, página y formulario.
 //- Si al guardar el servidor vuelve con error, o si se guarda otro formulario de la misma página,
-//- lo escrito se recupera. Se borra solo cuando ese formulario se guardó bien (?success=) o al cerrar sesión.
+//- lo escrito se recupera en silencio. Se borra solo cuando ese formulario se guardó bien (?success=) o al cerrar sesión.
+//- Si al guardar hay otros formularios de la página con datos sin guardar, se pregunta si guardar todo o solo ese.
+//- El aviso amarillo de "se recuperó" aparece solo si se vuelve a la página sin haber guardado nada en ella.
 //- Nunca se guardan contraseñas ni campos ocultos.
 script.
   // Corre después de los scripts de cada vista, así lo recuperado actualiza rangos y atajos
@@ -88,17 +90,116 @@ script.
       form.prepend(aviso);
     };
 
+    var tieneCambios = function (form) {
+      return campos(form).some(function (c) { return cambiado(c.el); });
+    };
+    var titulo = function (form) {
+      var h = form.querySelector('h2, h3');
+      return form.dataset.borradorTitulo || (h && h.textContent.trim()) || 'este formulario';
+    };
+
+    // Envía solo el formulario elegido; lo demás queda como estaba y se recupera sin aviso
+    var enviarSolo = function (form, boton) {
+      form.dataset.borradorElegido = '1';
+      if (form.requestSubmit) form.requestSubmit(boton || undefined);
+      else { almacen.setItem(PREFIJO + 'enviado', clave(form)); almacen.setItem(PREFIJO + 'silencio', location.pathname); form.submit(); }
+    };
+
+    // Guarda los otros formularios uno por uno y al final el elegido.
+    // Si el servidor rechaza alguno, se vuelve a la página con ese error marcado y lo no guardado se conserva
+    var guardarTodo = async function (form, otros, boton) {
+      // Primero se revisan los campos obligatorios de todos, así no queda nada a medias
+      var incompleto = otros.find(function (f) { return !f.checkValidity(); });
+      if (incompleto) return incompleto;
+      for (var i = 0; i < otros.length; i++) {
+        var f = otros[i];
+        var envio = f.querySelector('button[type="submit"], input[type="submit"]');
+        var respuesta;
+        try {
+          respuesta = await fetch(f.action, { method: 'POST', body: new URLSearchParams(new FormData(f, envio)), credentials: 'same-origin' });
+        } catch (err) {
+          alert('No se pudo guardar "' + titulo(f) + '". Revisá la conexión e intentá de nuevo.');
+          return false;
+        }
+        var destino = new URL(respuesta.url);
+        if (!respuesta.ok || destino.searchParams.has('error')) {
+          // Se muestra el error de ese formulario; lo escrito en él y en el elegido se recupera
+          guardar(form);
+          almacen.setItem(PREFIJO + 'enviado', clave(f));
+          almacen.setItem(PREFIJO + 'silencio', location.pathname);
+          location.href = respuesta.ok ? respuesta.url : location.href;
+          return true;
+        }
+        // Guardado: se vacía también en pantalla, si no al salir de la página volvería como borrador
+        f.reset();
+        almacen.removeItem(clave(f));
+      }
+      enviarSolo(form, boton);
+      return true;
+    };
+
+    var preguntar = function (form, otros, boton) {
+      var fondo = document.createElement('div');
+      fondo.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 p-4';
+      var caja = document.createElement('div');
+      caja.className = 'bg-white text-gray-900 rounded-lg shadow-xl max-w-lg w-full p-6';
+      caja.setAttribute('role', 'dialog');
+      caja.setAttribute('aria-modal', 'true');
+      caja.setAttribute('aria-labelledby', 'guardar-titulo');
+      var h = document.createElement('h2');
+      h.id = 'guardar-titulo';
+      h.className = 'text-lg font-bold mb-2';
+      h.textContent = '¿Qué querés guardar?';
+      var texto = document.createElement('p');
+      texto.className = 'mb-2';
+      texto.append('Estás por guardar ');
+      var actual = document.createElement('strong');
+      actual.textContent = titulo(form);
+      texto.append(actual, '. También tenés datos sin guardar en:');
+      var lista = document.createElement('ul');
+      lista.className = 'list-disc ml-6 mb-4 text-sm';
+      otros.forEach(function (f) { var li = document.createElement('li'); li.textContent = titulo(f); lista.append(li); });
+      var botones = document.createElement('div');
+      botones.className = 'flex flex-wrap justify-end gap-2';
+      var crear = function (texto, clase) { var b = document.createElement('button'); b.type = 'button'; b.className = 'px-4 py-2 rounded font-semibold ' + clase; b.textContent = texto; botones.append(b); return b; };
+      var volver = crear('Volver', 'bg-gray-200 hover:bg-gray-300');
+      var solo = crear('Solo ' + titulo(form), 'bg-blue-100 hover:bg-blue-200 text-blue-900');
+      var todo = crear('Guardar todo (' + (otros.length + 1) + ')', 'bg-blue-600 hover:bg-blue-700 text-white');
+      var cerrar = function () { fondo.remove(); document.removeEventListener('keydown', teclas); (boton || form).focus(); };
+      var teclas = function (e) { if (e.key === 'Escape') cerrar(); };
+      volver.addEventListener('click', cerrar);
+      fondo.addEventListener('click', function (e) { if (e.target === fondo) cerrar(); });
+      solo.addEventListener('click', function () { fondo.remove(); document.removeEventListener('keydown', teclas); enviarSolo(form, boton); });
+      todo.addEventListener('click', async function () {
+        [volver, solo, todo].forEach(function (b) { b.disabled = true; });
+        todo.textContent = 'Guardando…';
+        var resultado = await guardarTodo(form, otros, boton);
+        if (resultado === true) return;
+        cerrar();
+        // Un formulario incompleto: se cierra la ventana y se señala el campo que falta
+        if (resultado) { resultado.scrollIntoView({ block: 'center' }); resultado.reportValidity(); }
+      });
+      document.addEventListener('keydown', teclas);
+      caja.append(h, texto, lista, botones);
+      fondo.append(caja);
+      document.body.append(fondo);
+      todo.focus();
+    };
+
     var formularios = Array.from(document.querySelectorAll('form[data-borrador]'));
 
     // Lo que se envió con éxito ya no es un borrador; si volvió con error se conserva
     var pendiente = almacen.getItem(PREFIJO + 'enviado');
     almacen.removeItem(PREFIJO + 'enviado');
     if (pendiente && new URLSearchParams(location.search).has('success')) almacen.removeItem(pendiente);
+    // Si se acaba de guardar algo de esta página, lo demás se recupera sin aviso (ya se sabe que no se guardó)
+    var silencio = almacen.getItem(PREFIJO + 'silencio') === location.pathname;
+    almacen.removeItem(PREFIJO + 'silencio');
 
     formularios.forEach(function (form) {
       var guardado = almacen.getItem(clave(form));
       if (guardado) {
-        try { restaurar(form, JSON.parse(guardado)); mostrarAviso(form); } catch (e) { almacen.removeItem(clave(form)); }
+        try { restaurar(form, JSON.parse(guardado)); if (!silencio) mostrarAviso(form); } catch (e) { almacen.removeItem(clave(form)); }
       }
       form.addEventListener('input', function () { guardar(form); });
       form.addEventListener('change', function () { guardar(form); });
@@ -106,7 +207,16 @@ script.
         // Si otro script canceló el envío (por ejemplo un confirm), no cuenta como enviado
         if (e.defaultPrevented) return;
         guardar(form);
+        // Otros formularios de la página con datos sin guardar: se pregunta antes de enviar
+        var otros = form.dataset.borradorElegido ? [] : formularios.filter(function (f) { return f !== form && f.isConnected && tieneCambios(f); });
+        delete form.dataset.borradorElegido;
+        if (otros.length) {
+          e.preventDefault();
+          preguntar(form, otros, e.submitter);
+          return;
+        }
         almacen.setItem(PREFIJO + 'enviado', clave(form));
+        almacen.setItem(PREFIJO + 'silencio', location.pathname);
       });
     });
     // Si el servidor rechazó un dato (?error=...&campo=...), se marca ese campo para corregirlo ahí mismo.

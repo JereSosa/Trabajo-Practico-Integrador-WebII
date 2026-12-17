@@ -53,30 +53,42 @@ async function medicosParaEspecialidad(client, especialidad) {
     .map(m => ({ ...m, horario: describirFranja(m.franja) }));
 }
 
-// Horas ya tomadas de un médico en un día (turnos vigentes), sin contar el turno `excepto`
-async function horasTomadas(client, medicoId, fecha, excepto = null) {
+const ESTADO_OCUPADO = { solicitado: 'Pedido', reservado: 'Reservado', pendiente: 'Confirmado' };
+
+// Turnos vigentes de un médico en un día (sin contar el turno `excepto`): hora, estado y paciente
+async function turnosDelDia(client, medicoId, fecha, excepto = null) {
   const { rows } = await client.query(`
-    SELECT to_char(fecha_turno AT TIME ZONE '${ZONA}', 'HH24:MI') AS hora
-    FROM turnos
-    WHERE medico_id = $1 AND estado = ANY($2)
-      AND (fecha_turno AT TIME ZONE '${ZONA}')::date = $3::date
-      AND ($4::int IS NULL OR id <> $4)
+    SELECT to_char(t.fecha_turno AT TIME ZONE '${ZONA}', 'HH24:MI') AS hora, t.estado, p.nombre AS paciente
+    FROM turnos t JOIN pacientes p ON p.id = t.paciente_id
+    WHERE t.medico_id = $1 AND t.estado = ANY($2)
+      AND (t.fecha_turno AT TIME ZONE '${ZONA}')::date = $3::date
+      AND ($4::int IS NULL OR t.id <> $4)
   `, [medicoId, ESTADOS_VIGENTES, fecha, excepto]);
-  return new Set(rows.map(r => r.hora));
+  return rows;
 }
 
-// Horarios libres de un médico en un día: los de su franja, sin los tomados ni los que ya pasaron
-async function horariosLibres(client, medicoId, fecha, ahora = new Date()) {
-  if (!esDiaHabil(fecha)) return { error: 'Los turnos se dan de lunes a viernes.', horas: [] };
+async function horasTomadas(client, medicoId, fecha, excepto = null) {
+  return new Set((await turnosDelDia(client, medicoId, fecha, excepto)).map(r => r.hora));
+}
+
+// Horarios de un médico en un día. `horas`: los libres. `grilla`: toda su franja (sin los que ya pasaron),
+// con los ocupados marcados. El nombre del paciente que ocupa el horario solo se incluye si `conNombres` (admisión)
+async function horariosLibres(client, medicoId, fecha, ahora = new Date(), { excepto = null, conNombres = false } = {}) {
+  if (!esDiaHabil(fecha)) return { error: 'Los turnos se dan de lunes a viernes.', horas: [], grilla: [] };
   const { rows } = await client.query("SELECT franja FROM medicos WHERE id = $1 AND rol = 'medico'", [medicoId]);
-  if (!rows[0] || !rows[0].franja) return { error: 'Ese médico no tiene horario de turnos.', horas: [] };
+  if (!rows[0] || !rows[0].franja) return { error: 'Ese médico no tiene horario de turnos.', horas: [], grilla: [] };
 
   const hoy = ahoraArgentina(ahora);
-  if (fecha < hoy.fecha) return { error: 'La fecha ya pasó.', horas: [] };
-  const tomadas = await horasTomadas(client, medicoId, fecha);
-  const horas = horasDeFranja(rows[0].franja)
-    .filter(h => !tomadas.has(h) && (fecha > hoy.fecha || h > hoy.hora));
-  return { horas, franja: describirFranja(rows[0].franja) };
+  if (fecha < hoy.fecha) return { error: 'La fecha ya pasó.', horas: [], grilla: [] };
+  const ocupados = new Map((await turnosDelDia(client, medicoId, fecha, excepto)).map(t => [t.hora, t]));
+  const grilla = horasDeFranja(rows[0].franja)
+    .filter(h => fecha > hoy.fecha || h > hoy.hora)
+    .map(hora => {
+      const t = ocupados.get(hora);
+      if (!t) return { hora, libre: true };
+      return { hora, libre: false, detalle: conNombres ? `${ESTADO_OCUPADO[t.estado]} con ${t.paciente}` : 'No disponible' };
+    });
+  return { horas: grilla.filter(h => h.libre).map(h => h.hora), grilla, franja: describirFranja(rows[0].franja) };
 }
 
 // Valida que el médico pueda atender esa especialidad y que el horario sea suyo y esté libre.

@@ -3,7 +3,7 @@ if puede.medica
   section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
     h2.text-xl.font-bold.mb-4.text-blue-300 Evaluación médica
 
-    form.mb-6.border.border-gray-600.rounded.p-4(data-borrador="medica" method="POST" action=`/internaciones/${f.id}/evaluacion-medica?modo=cargar`)
+    form.mb-6.border.border-gray-600.rounded.p-4(data-borrador="medica" data-borrador-titulo="Evaluación médica" method="POST" action=`/internaciones/${f.id}/evaluacion-medica?modo=cargar`)
       h3.font-semibold.mb-1 Nueva evaluación médica
       p.text-xs.text-gray-400.mb-3 Tocá las opciones frecuentes para sumarlas (otro toque las quita) y completá a mano lo particular.
       .grid.gap-4.mb-4(class="grid-cols-1 md:grid-cols-3")

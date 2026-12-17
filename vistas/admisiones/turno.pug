@@ -84,7 +84,8 @@ block contenido
           label.block.text-sm.font-medium(for="dia_turno") Día:
           input#dia_turno(type="date" min=hoy required class="w-full border p-2 rounded text-gray-900 focus:ring-2 focus:ring-blue-400")
         div#bloque-horas.hidden
-          p.block.text-sm.font-medium.mb-1 Horarios libres:
+          p.block.text-sm.font-medium Horarios:
+          p#rango-horas.text-xs.text-gray-600.mb-1
           div#lista-horas.flex.flex-wrap.gap-2(role="radiogroup" aria-label="Horario")
           p#sin-horas.hidden.text-sm.text-red-700
         input#fecha_turno(type="hidden" name="fecha_turno")
@@ -97,6 +98,7 @@ block contenido
         button(type="submit" class="bg-blue-500 hover:bg-blue-600 text-white font-semibold text-lg py-2 px-6 rounded")
           | Enviar pedido
 
+  include ../_selector-horario
   script.
     function mostrarLoginPaciente() {
       const modal = document.getElementById('login-modal');
@@ -116,7 +118,7 @@ block contenido
       if (parametros.get('dia') && !dia.value) dia.value = parametros.get('dia');
       const pedir = url => fetch(url, { headers: { Accept: 'application/json' } }).then(r => r.json());
       // Si se cambia de opción antes de que llegue la respuesta, la respuesta vieja se descarta
-      let pedidoHoras = 0, pedidoMedicos = 0;
+      let pedidoMedicos = 0;
       const medicoElegido = () => { const r = document.querySelector('input[name="medico_id"]:checked'); return r ? r.value : ''; };
       const opcion = (nombre, valor, texto, clase) => {
         const label = document.createElement('label');
@@ -129,23 +131,14 @@ block contenido
         return label;
       };
 
+      // Horarios del médico ese día (los ocupados se ven como "No disponible"); ver _selector-horario.pug
+      const cargarGrilla = window.selectorHorario({
+        medico: medicoElegido, dia, oculto, nombre: 'hora_turno',
+        lista: $('lista-horas'), aviso: $('sin-horas'), rango: $('rango-horas')
+      });
       async function cargarHoras() {
-        oculto.value = '';
-        const lista = $('lista-horas');
-        lista.replaceChildren();
-        $('sin-horas').classList.add('hidden');
-        const listo = medicoElegido() && dia.value;
-        $('bloque-horas').classList.toggle('hidden', !listo);
-        if (!listo) return;
-        const numero = ++pedidoHoras;
-        const datos = await pedir('/turno/horarios?medico=' + encodeURIComponent(medicoElegido()) + '&fecha=' + encodeURIComponent(dia.value));
-        if (numero !== pedidoHoras) return;
-        if (datos.error || !datos.horas.length) {
-          $('sin-horas').textContent = datos.error || 'No quedan horarios libres ese día con ese médico: probá otro día.';
-          $('sin-horas').classList.remove('hidden');
-          return;
-        }
-        datos.horas.forEach(h => lista.append(opcion('hora_turno', h, h, 'flex items-center gap-1 border border-gray-300 rounded px-2 py-1 cursor-pointer text-sm')));
+        $('bloque-horas').classList.toggle('hidden', !(medicoElegido() && dia.value));
+        await cargarGrilla();
       }
 
       async function cargarMedicos() {
@@ -170,7 +163,6 @@ block contenido
       especialidad.addEventListener('change', cargarMedicos);
       $('lista-medicos').addEventListener('change', cargarHoras);
       dia.addEventListener('change', cargarHoras);
-      $('lista-horas').addEventListener('change', e => { oculto.value = dia.value + 'T' + e.target.value; });
       if (especialidad.value) cargarMedicos();
     });
 
