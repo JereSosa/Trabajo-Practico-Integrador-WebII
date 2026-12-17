@@ -3,7 +3,7 @@ if puede.estudios
   section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
     h2.text-xl.font-bold.mb-4.text-blue-300 Estudios
 
-    form.mb-6.border.border-gray-600.rounded.p-4(data-borrador="estudio" method="POST" action=`/internaciones/${f.id}/estudios?modo=cargar`)
+    form.mb-6.border.border-gray-600.rounded.p-4(data-borrador="estudio" data-borrador-titulo="Pedido de estudio" method="POST" action=`/internaciones/${f.id}/estudios?modo=cargar`)
       h3.font-semibold.mb-3 Solicitar estudio
       .grid.gap-4.mb-4(class="grid-cols-1 md:grid-cols-3")
         div
@@ -31,7 +31,7 @@ if puede.estudios
             p.text-sm.mb-2 #[strong #{tiposEstudio[e.tipo] || e.tipo}:] #{e.descripcion}
             p.text-xs.text-gray-400.mb-3 Solicitado #{formatearFecha(e.solicitado_en)} por Dr. #{e.solicitado_por_nombre}
             .flex.flex-wrap.gap-3
-              form.flex.gap-2.flex-1(data-borrador=`resultado-${e.id}` method="POST" action=`/estudios/${e.id}/resultado?modo=cargar`)
+              form.flex.gap-2.flex-1(data-borrador=`resultado-${e.id}` data-borrador-titulo=`Resultado de ${tiposEstudio[e.tipo] || e.tipo}: ${e.descripcion}` method="POST" action=`/estudios/${e.id}/resultado?modo=cargar`)
                 input(type="text" name="resultado" required maxlength="2000" placeholder="Resultado del estudio" aria-label="Resultado del estudio" list="lista-resultados" class="flex-1 border rounded px-2 py-1 text-black")
                 button(type="submit" class="bg-green-600 hover:bg-green-700 text-white font-semibold px-3 py-1 rounded") Cargar resultado
               form(method="POST" action=`/estudios/${e.id}/cancelar?modo=cargar`)
