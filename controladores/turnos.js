@@ -83,7 +83,10 @@ async function horariosDisponibles(req, res, next) {
     const medicoId = Number(req.query.medico);
     const fecha = typeof req.query.fecha === 'string' ? req.query.fecha : '';
     if (!Number.isInteger(medicoId) || medicoId <= 0) return res.status(400).json({ error: 'Médico inválido' });
-    res.json(await horarios.horariosLibres(pool, medicoId, fecha));
+    // Admisión ve quién ocupa cada horario y puede excluir el turno que está reservando; el paciente solo ve "No disponible"
+    const esAdmision = req.session.usuario.rol === 'admision';
+    const excepto = esAdmision && /^\d+$/.test(req.query.excepto || '') ? Number(req.query.excepto) : null;
+    res.json(await horarios.horariosLibres(pool, medicoId, fecha, new Date(), { excepto, conNombres: esAdmision }));
   } catch (err) {
     next(err);
   }

@@ -1,0 +1,50 @@
+//- Selector de horario de turnos: muestra toda la franja del médico ese día; los libres se eligen
+//- y los ocupados se ven deshabilitados ("No disponible", o con el paciente si mira admisión).
+//- Lo usan el pedido de turno del paciente y la agenda de admisión.
+script.
+  window.selectorHorario = function (o) {
+    // o: medico() -> id, dia (input date), lista, aviso, oculto (input hidden fecha_turno),
+    //    nombre (name de las opciones), rango (opcional), excepto (opcional), inicial ('HH:MM' a marcar si está libre)
+    var pedido = 0;
+    var vaciar = function () {
+      o.oculto.value = '';
+      o.lista.replaceChildren();
+      o.aviso.classList.add('hidden');
+      if (o.rango) o.rango.textContent = '';
+    };
+    var avisar = function (texto) { o.aviso.textContent = texto; o.aviso.classList.remove('hidden'); };
+    o.lista.addEventListener('change', function (e) { if (e.target.name === o.nombre) o.oculto.value = o.dia.value + 'T' + e.target.value; });
+    return async function cargar() {
+      vaciar();
+      var medico = o.medico();
+      if (!medico || !o.dia.value) return false;
+      var numero = ++pedido;
+      var url = '/turno/horarios?medico=' + encodeURIComponent(medico) + '&fecha=' + encodeURIComponent(o.dia.value) + (o.excepto ? '&excepto=' + o.excepto : '');
+      var datos = await fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); });
+      // Si mientras tanto se eligió otro médico u otro día, esta respuesta ya no sirve
+      if (numero !== pedido) return false;
+      if (o.rango && datos.franja) o.rango.textContent = 'Atiende ' + datos.franja + '. Turnos de 30 minutos.';
+      if (datos.error) { avisar(datos.error); return true; }
+      if (!datos.horas.length) avisar('No quedan horarios libres ese día con ese médico: probá otro día.');
+      (datos.grilla || []).forEach(function (h) {
+        var item = document.createElement('label');
+        var texto = document.createElement('span');
+        if (h.libre) {
+          item.className = 'flex items-center gap-1 border border-gray-300 rounded px-2 py-1 cursor-pointer text-sm';
+          var input = document.createElement('input');
+          input.type = 'radio'; input.name = o.nombre; input.value = h.hora; input.required = true;
+          if (h.hora === o.inicial) { input.checked = true; o.oculto.value = o.dia.value + 'T' + h.hora; }
+          texto.textContent = h.hora;
+          item.append(input, texto);
+        } else {
+          item.className = 'flex items-center gap-1 border border-dashed border-gray-400 rounded px-2 py-1 text-sm opacity-60 cursor-not-allowed';
+          item.title = h.detalle;
+          texto.textContent = h.hora + ' · ' + h.detalle;
+          item.append(texto);
+        }
+        o.lista.append(item);
+      });
+      o.inicial = null;
+      return true;
+    };
+  };
