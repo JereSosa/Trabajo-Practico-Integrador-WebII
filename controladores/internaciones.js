@@ -143,7 +143,7 @@ async function identificar(req, res, next) {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return next();
 
-  const datos = admision.validarPaciente(req.body);
+  const datos = admision.validarPaciente(req.body, new Date(), { obraSocialObligatoria: false });
   if (datos.error) return volver(res, id, 'error', datos.error);
 
   try {

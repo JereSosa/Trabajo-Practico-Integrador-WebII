@@ -26,6 +26,7 @@ app.locals.ESPECIALIDADES = require('./utilidades/etiquetas').ESPECIALIDADES;
 
 // Valores frecuentes para la carga rápida de la ficha clínica
 app.locals.OPCIONES = require('./utilidades/opciones');
+app.locals.OBRAS_SOCIALES = require('./utilidades/obraSocial').OBRAS_SOCIALES;
 
 // Configuración de sesión (guardada en PostgreSQL para que funcione en Vercel)
 const enVercel = Boolean(process.env.VERCEL);

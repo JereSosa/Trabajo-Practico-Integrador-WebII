@@ -1,7 +1,6 @@
 const pool = require('../configuracion/conexionBD');
 const emergencias = require('../modelos/emergencias');
 const pacientes = require('../modelos/pacientes');
-const personal = require('../modelos/personal');
 
 // Mostrar pacientes y emergencias
 async function listar(req, res, next) {
@@ -29,7 +28,6 @@ async function formularioEdicion(req, res, next) {
 
     res.render("pacientes/formulario", {
       paciente,
-      medicos: await personal.listarMedicos(pool),
       error: req.query.error
     });
   } catch (err) {

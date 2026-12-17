@@ -1,5 +1,7 @@
 extends ../layout
 
+include ../_obra-social
+
 mixin campo(id, etiqueta, atributos)
   div
     label.block.mb-1(for=id)= etiqueta
@@ -45,7 +47,9 @@ block contenido
             +campo('telefono', 'Teléfono:', { type: 'text', maxlength: 30 })
             +campo('contacto_emergencia', 'Contacto de emergencia:', { type: 'text', maxlength: 30 })
             +campo('fecha_nacimiento', 'Fecha de nacimiento:', { type: 'date', required: true, max: hoy, min: '1900-01-01' })
-            +campo('obra_social', 'Obra social / seguro médico:', { type: 'text', maxlength: 100 })
+            div
+              label.block.mb-1(for="obra_social") Obra social / seguro médico:
+              +obraSocial(valores.obra_social, valores.obra_social_otra, { clase: 'w-full border p-2 rounded' })
             div
               label.block.mb-1(for="sexo") Sexo:
               select#sexo(name="sexo" required class="w-full border p-2 rounded")

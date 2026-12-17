@@ -1,5 +1,7 @@
 extends ../layout
 
+include ../_obra-social
+
 block titulo
   h1.text-3xl.font-bold.mb-6.text-white Editar Paciente
 
@@ -34,33 +36,8 @@ block contenido
       class="w-full p-2 rounded text-gray-900"
     )
 
-    label.block.text-white Motivo de derivación o consulta:
-    input(
-      type="text"
-      name="motivo_derivacion"
-      value=paciente.motivo_derivacion
-      class="w-full p-2 rounded text-gray-900"
-    )
-
-    label.block.text-white Médico que lo derivó:
-    select(
-      name="medico_id"
-      class="w-full border border-gray-300 p-2 rounded text-gray-900"
-    )
-      option(value="" selected=(!paciente.medico_id)) Seleccionar médico…
-      each m in medicos
-        option(
-          value=m.id
-          selected=(m.id == paciente.medico_id)
-        )= m.nombre
-
-    label.block.text-white Ubicación actual:
-    input(
-      type="text"
-      readonly
-      value=paciente.cama_id ? `Cama ${paciente.cama_id} – Habitación ${paciente.habitacion} – Ala ${paciente.ala}` : 'Sin cama asignada'
-      class="w-full p-2 rounded bg-gray-100 text-gray-800"
-    )
+    label.block.text-white(for="obra_social") Obra social:
+    +obraSocial(paciente.obra_social, '', { clase: 'w-full p-2 rounded text-gray-900' })
 
     button(type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded")
       | Guardar cambios

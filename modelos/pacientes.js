@@ -1,24 +1,27 @@
 // Lógica del paciente: edición por admisión, perfil del portal (solo datos de contacto) e historial propio.
 // Las funciones reciben un `client` (o el pool) para poder probarlas dentro de una transacción.
 
+const { leerObraSocial } = require('../utilidades/obraSocial');
+
 const TELEFONO = /^[0-9\-+ ]{8,20}$/;
 const DNI = /^\d{7,8}$/;
 
 const texto = (v) => (typeof v === 'string' ? v.trim() : '');
 
 // Valida los datos de contacto editables. Devuelve { error } o { telefono, direccion, contactoEmergencia, obraSocial }
-function validarContacto({ telefono, direccion, contacto_emergencia, obra_social }) {
+function validarContacto(body) {
+  const { telefono, direccion, contacto_emergencia } = body;
   const tel = texto(telefono);
   const emergencia = texto(contacto_emergencia);
   const dir = texto(direccion);
-  const obra = texto(obra_social);
+  const obra = leerObraSocial(body);
 
   if (!TELEFONO.test(tel)) return { error: 'Teléfono inválido' };
   if (emergencia && !TELEFONO.test(emergencia)) return { error: 'Contacto de emergencia inválido' };
   if (dir.length > 200) return { error: 'La dirección es demasiado larga' };
-  if (obra.length > 100) return { error: 'La obra social es demasiado larga' };
+  if (obra.error) return obra;
 
-  return { telefono: tel, direccion: dir || null, contactoEmergencia: emergencia || null, obraSocial: obra || null };
+  return { telefono: tel, direccion: dir || null, contactoEmergencia: emergencia || null, obraSocial: obra.valor };
 }
 
 // Lista general: motivo de atención, médico derivante y ubicación de cada paciente
@@ -164,27 +167,22 @@ async function completarDatos(client, pacienteId, datos) {
 
 // Valida la edición que hace admisión. Devuelve { error } o { nombre, telefono, dni, medicoId, motivo }.
 // El DNI vacío no borra el que ya tiene el paciente; su formato se revisa al guardarlo, solo si cambia
-function validarEdicion({ nombre, telefono, dni, medico_id, motivo_derivacion }) {
-  const datos = { nombre: texto(nombre), telefono: texto(telefono) || null, dni: texto(dni).replace(/\./g, '') || null, medicoId: null, motivo: texto(motivo_derivacion) };
+function validarEdicion(body) {
+  const { nombre, telefono, dni } = body;
+  const datos = { nombre: texto(nombre), telefono: texto(telefono) || null, dni: texto(dni).replace(/\./g, '') || null };
 
   if (datos.nombre.length < 2) return { error: 'El nombre es obligatorio.' };
   if (datos.nombre.length > 100) return { error: 'El nombre admite hasta 100 caracteres.' };
   if (datos.telefono && !TELEFONO.test(datos.telefono)) return { error: 'El teléfono debe tener entre 8 y 20 números.' };
-  if (datos.motivo.length > 2000) return { error: 'El motivo admite hasta 2000 caracteres.' };
-  if (texto(medico_id)) {
-    datos.medicoId = Number(medico_id);
-    if (!Number.isInteger(datos.medicoId)) return { error: 'El médico seleccionado no es válido.' };
-  }
+  const obra = leerObraSocial(body);
+  if (obra.error) return obra;
+  datos.obraSocial = obra.valor;
   return datos;
 }
 
-// Actualiza al paciente y, si se eligió un médico, su derivación. Devuelve { noExiste }, { error } o { ok }
+// Actualiza los datos del paciente (admisión no asigna camas ni derivaciones desde acá).
+// Devuelve { noExiste }, { error } o { ok }
 async function actualizarPaciente(client, pacienteId, datos) {
-  if (datos.medicoId) {
-    const medico = await client.query("SELECT 1 FROM medicos WHERE id = $1 AND rol = 'medico'", [datos.medicoId]);
-    if (!medico.rowCount) return { error: 'El médico seleccionado no es válido.' };
-  }
-
   const actual = await client.query('SELECT dni FROM pacientes WHERE id = $1 FOR UPDATE', [pacienteId]);
   if (!actual.rowCount) return { noExiste: true };
   if (datos.dni === actual.rows[0].dni) datos = { ...datos, dni: null };
@@ -195,22 +193,9 @@ async function actualizarPaciente(client, pacienteId, datos) {
   }
 
   await client.query(
-    'UPDATE pacientes SET nombre = $1, telefono = $2, dni = COALESCE($3, dni) WHERE id = $4',
-    [datos.nombre, datos.telefono, datos.dni, pacienteId]
+    'UPDATE pacientes SET nombre = $1, telefono = $2, dni = COALESCE($3, dni), obra_social = $4 WHERE id = $5',
+    [datos.nombre, datos.telefono, datos.dni, datos.obraSocial, pacienteId]
   );
-
-  if (datos.medicoId) {
-    const derivacion = await client.query(
-      "UPDATE derivaciones SET medico_id = $1, motivo_derivacion = COALESCE(NULLIF($2, ''), motivo_derivacion) WHERE paciente_id = $3",
-      [datos.medicoId, datos.motivo, pacienteId]
-    );
-    if (!derivacion.rowCount) {
-      await client.query(
-        'INSERT INTO derivaciones (paciente_id, medico_id, motivo_derivacion, creado_en) VALUES ($1, $2, $3, NOW())',
-        [pacienteId, datos.medicoId, datos.motivo || 'Sin especificar']
-      );
-    }
-  }
   return { ok: true };
 }
 

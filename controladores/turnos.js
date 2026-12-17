@@ -2,6 +2,7 @@ const pool = require('../configuracion/conexionBD');
 const pacientes = require('../modelos/pacientes');
 const turnos = require('../modelos/turnos');
 const { formatearFecha, calcularEdad } = require('../utilidades/formato');
+const { leerObraSocial } = require('../utilidades/obraSocial');
 
 const ESTADOS = {
   solicitado: 'Esperando aprobación', reservado: 'Esperando al médico', pendiente: 'Confirmado', atendido: 'Atendido',
@@ -29,11 +30,13 @@ async function crear(req, res, next) {
 
   const datos = turnos.validarTurno(req.body);
   if (datos.error) return res.redirect(`/turno?error=${encodeURIComponent(datos.error)}`);
+  const obra = leerObraSocial(req.body);
+  if (obra.error) return res.redirect(`/turno?error=${encodeURIComponent(obra.error)}`);
 
   try {
     await pool.enTransaccion(async (client) => {
       // Completa solo los datos que le faltan al paciente de la sesión (el DNI lo carga admisión)
-      await pacientes.completarDatos(client, pacienteId, req.body);
+      await pacientes.completarDatos(client, pacienteId, { ...req.body, obra_social: obra.valor });
       await turnos.crearTurno(client, { pacienteId, ...datos });
     });
 

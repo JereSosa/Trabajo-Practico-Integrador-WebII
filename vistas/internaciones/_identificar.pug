@@ -45,7 +45,7 @@ section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
         input#idn-telefono(type="text" name="telefono" maxlength="30" class="w-full border rounded px-2 py-1 text-black")
       div
         label.text-sm.font-semibold.block.mb-1(for="idn-obra") Obra social
-        input#idn-obra(type="text" name="obra_social" maxlength="100" class="w-full border rounded px-2 py-1 text-black")
+        +obraSocial('', '', { id: 'idn-obra', clase: 'w-full border rounded px-2 py-1 text-black', requerida: false })
       div(class="md:col-span-2")
         label.text-sm.font-semibold.block.mb-1(for="idn-contacto") Contacto de emergencia
         input#idn-contacto(type="text" name="contacto_emergencia" maxlength="30" class="w-full border rounded px-2 py-1 text-black")

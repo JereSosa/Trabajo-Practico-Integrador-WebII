@@ -1,0 +1,26 @@
+//- Obra social: lista de las más comunes del país y "Otra" para escribirla a mano.
+//- valor: lo que tiene guardado el paciente (o lo enviado). otra: lo escrito en "Otra" si el formulario volvió con error.
+//- opciones: { id, clase, requerida (por defecto true) }
+mixin obraSocial(valor, otra, opciones)
+  - const o = opciones || {}
+  - const id = o.id || 'obra_social'
+  - const requerida = o.requerida !== false
+  - const esOtra = valor === 'Otra' || (!!valor && !OBRAS_SOCIALES.includes(valor))
+  - const escrita = valor === 'Otra' ? (otra || '') : (esOtra ? valor : '')
+  select(id=id name="obra_social" required=requerida class=o.clase data-obra-social=id + '-otra')
+    option(value="" selected=!valor)= requerida ? 'Selecciona…' : 'No informada'
+    each nombre in OBRAS_SOCIALES
+      option(value=nombre selected=valor === nombre)= nombre
+    option(value="Otra" selected=esOtra) Otra (escribirla)
+  input(id=id + '-otra' name="obra_social_otra" type="text" maxlength="100" placeholder="Nombre de la obra social" aria-label="Nombre de la obra social" value=escrita required=esOtra class=(o.clase || '') + ' mt-2' + (esOtra ? '' : ' hidden'))
+  script.
+    (function () {
+      var select = document.getElementById(!{JSON.stringify(id)});
+      var otra = document.getElementById(select.dataset.obraSocial);
+      select.addEventListener('change', function (e) {
+        var mostrar = select.value === 'Otra';
+        otra.classList.toggle('hidden', !mostrar);
+        otra.required = mostrar;
+        if (mostrar && e.isTrusted) otra.focus();
+      });
+    })();

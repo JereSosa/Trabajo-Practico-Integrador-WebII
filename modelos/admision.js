@@ -3,18 +3,20 @@
 
 const { ahoraLocal, atenderTurno } = require('./turnos');
 const { verificarCamaAsignable, ocuparCama } = require('./camas');
+const { leerObraSocial } = require('../utilidades/obraSocial');
 
 const TIPOS_SANGRE = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 const ORIGENES_ADMISION = { admision: 'Admisión directa', turno: 'Turno', derivacion: 'Derivación médica' };
 const MAX_MOTIVO = 2000;
 
 // Límites de las columnas de pacientes
-const LIMITES = { nombre: 100, direccion: 200, telefono: 30, contacto_emergencia: 30, obra_social: 100 };
+const LIMITES = { nombre: 100, direccion: 200, telefono: 30, contacto_emergencia: 30 };
 
 const texto = (v) => (typeof v === 'string' ? v.trim() : '');
 
-// Valida los datos personales del paciente (también los usa la identificación de pacientes NN)
-function validarPaciente(body, ahora = new Date()) {
+// Valida los datos personales del paciente (también los usa la identificación de pacientes NN,
+// donde la obra social puede no saberse todavía)
+function validarPaciente(body, ahora = new Date(), { obraSocialObligatoria = true } = {}) {
   const datos = {};
 
   for (const [campo, max] of Object.entries(LIMITES)) {
@@ -43,6 +45,10 @@ function validarPaciente(body, ahora = new Date()) {
   const sangre = texto(body.tipo_sangre);
   if (sangre && !TIPOS_SANGRE.includes(sangre)) return { error: 'El tipo de sangre no es válido.' };
   datos.tipo_sangre = sangre || null;
+
+  const obra = leerObraSocial(body, { obligatoria: obraSocialObligatoria });
+  if (obra.error) return obra;
+  datos.obra_social = obra.valor;
   return datos;
 }
 

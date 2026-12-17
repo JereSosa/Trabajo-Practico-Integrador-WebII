@@ -1,5 +1,7 @@
 extends ../layout
 
+include ../_obra-social
+
 block titulo
   h1.text-3xl.font-bold.mb-6.text-white Mi perfil
 
@@ -37,6 +39,6 @@ block contenido
           input#contacto_emergencia(type="tel" name="contacto_emergencia" maxlength="20" value=perfil.contacto_emergencia || '' class="w-full border p-2 rounded text-gray-900 focus:ring-2 focus:ring-blue-400")
         div
           label.block.text-sm.text-gray-300(for="obra_social") Obra social
-          input#obra_social(type="text" name="obra_social" maxlength="100" value=perfil.obra_social || '' class="w-full border p-2 rounded text-gray-900 focus:ring-2 focus:ring-blue-400")
+          +obraSocial(perfil.obra_social, '', { clase: 'w-full border p-2 rounded text-gray-900 focus:ring-2 focus:ring-blue-400' })
         div.text-right
           button(type="submit" class="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-6 rounded") Guardar cambios
