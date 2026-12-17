@@ -151,11 +151,6 @@ async function contarIncompletos(client) {
   return rows[0].n;
 }
 
-async function listarNombres(client) {
-  const { rows } = await client.query('SELECT id, nombre FROM pacientes ORDER BY nombre');
-  return rows;
-}
-
 // Pacientes identificados que no ocupan una cama (los que se pueden internar)
 async function listarSinCama(client) {
   const { rows } = await client.query(`
@@ -341,6 +336,6 @@ async function obtenerHistorial(client, pacienteId) {
 }
 
 module.exports = {
-  listar, listarAsignados, esAsignado, buscarParaEditar, eliminar, buscarPorId, buscarPorEmail, existeEmail, registrar, listarNombres, contarIncompletos, listarSinCama, completarDatos, validarEdicion, actualizarPaciente,
+  listar, listarAsignados, esAsignado, buscarParaEditar, eliminar, buscarPorId, buscarPorEmail, existeEmail, registrar, contarIncompletos, listarSinCama, completarDatos, validarEdicion, actualizarPaciente,
   validarContacto, actualizarContacto, obtenerPerfil, obtenerHistorial
 };

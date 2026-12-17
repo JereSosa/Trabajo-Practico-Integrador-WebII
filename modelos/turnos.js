@@ -224,7 +224,7 @@ async function cancelarTurnoMedico(client, turnoId, medicoId = null) {
 }
 
 module.exports = {
-  ESPECIALIDADES, ESTADOS_AGENDA, ahoraLocal, validarFecha, validarTurno, crearTurno,
+  ESPECIALIDADES, ESTADOS_AGENDA, ahoraLocal, validarTurno, crearTurno,
   listarTurnosPaciente, cancelarTurnoPaciente,
   puedeAtender, listarMedicos, listarAgenda, aceptarTurno, confirmarTurno, devolverTurno, rechazarTurno,
   contarSolicitados, contarParaAceptar, resumenPaciente, atenderTurno, cancelarTurnoMedico

@@ -3,7 +3,6 @@ const path = require("path");
 const session = require("express-session");
 const pool = require("./configuracion/conexionBD");
 const PgSessionStore = require("./configuracion/sesionStore");
-const { normalizarSesion } = require("./middlewares/auth");
 require("dotenv").config();
 
 const app = express();
@@ -11,7 +10,6 @@ const app = express();
 // Middleware configuración general
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
-app.use(express.static(path.join(__dirname, "publico")));
 app.set("view engine", "pug");
 app.set("views", path.join(__dirname, "vistas"));
 
@@ -48,8 +46,7 @@ app.use(session({
   }
 }));
 
-// Usuario de la sesión disponible en todas las vistas (las sesiones viejas 'doctor' pasan a 'medico')
-app.use(normalizarSesion);
+// Usuario de la sesión disponible en todas las vistas
 app.use((req, res, next) => {
   res.locals.usuario = req.session.usuario || null;
   next();

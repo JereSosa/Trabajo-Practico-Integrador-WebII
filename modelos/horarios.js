@@ -118,6 +118,6 @@ async function validarHorario(client, { medicoId, especialidad, fechaTurno, exce
 }
 
 module.exports = {
-  FRANJAS, DURACION_MINUTOS, horasDeFranja, describirFranja, esDiaHabil,
+  FRANJAS, horasDeFranja, esDiaHabil,
   medicosParaEspecialidad, horariosLibres, validarHorario
 };
