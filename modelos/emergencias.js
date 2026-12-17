@@ -113,15 +113,22 @@ async function vincularPaciente(client, internacionId, pacienteId) {
   return fusionarNN(client, internacionId, nn.nnId, rows[0], { sexo: nn.sexo });
 }
 
-// Pacientes identificados con los que se puede vincular un NN. Los internados se listan marcados (no se pueden elegir)
-async function pacientesVinculables(client) {
+// Busca pacientes identificados para vincular un NN: por DNI (empieza con) o por nombre (contiene).
+// Devuelve como mucho 10, para no listar a todo el hospital. Los internados se marcan (no se pueden elegir)
+const MAX_VINCULABLES = 10;
+async function pacientesVinculables(client, texto) {
+  const buscado = typeof texto === 'string' ? texto.trim().replace(/\./g, '') : '';
+  if (buscado.length < 3) return [];
   const { rows } = await client.query(`
     SELECT p.id, p.nombre, p.dni, p.sexo,
            (EXISTS (SELECT 1 FROM internaciones i WHERE i.paciente_id = p.id AND i.estado = 'activa')
             OR EXISTS (SELECT 1 FROM camas c WHERE c.paciente_id = p.id)) AS internado
-    FROM pacientes p WHERE NOT p.es_nn
+    FROM pacientes p
+    WHERE NOT p.es_nn
+      AND (p.dni LIKE $1 || '%' OR p.nombre ILIKE '%' || $1 || '%')
     ORDER BY p.nombre, p.id
-  `);
+    LIMIT $2
+  `, [buscado.replace(/[\\%_]/g, '\\$&'), MAX_VINCULABLES]);
   return rows;
 }
 

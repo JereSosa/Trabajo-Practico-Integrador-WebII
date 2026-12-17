@@ -34,11 +34,13 @@ async function verFicha(req, res, next) {
 
     // Un NN internado se puede vincular con un paciente ya registrado (solo lo ve quien puede identificarlo)
     const puedeIdentificar = ficha.estado === 'activa' && ficha.es_nn && ['medico', 'admision'].includes(req.session.usuario.rol);
-    const vinculables = puedeIdentificar ? await emergencias.pacientesVinculables(pool) : [];
+    const buscar = typeof req.query.buscar === 'string' ? req.query.buscar.trim().slice(0, 100) : '';
+    const vinculables = puedeIdentificar ? await emergencias.pacientesVinculables(pool, buscar) : [];
 
     res.render('internaciones/ficha', {
       ficha,
       vinculables,
+      buscar,
       enEmergencia,
       camasSala,
       evaluacionesEnfermeria,
