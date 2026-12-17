@@ -1,7 +1,7 @@
 const pool = require('../configuracion/conexionBD');
 const emergencias = require('../modelos/emergencias');
 const pacientes = require('../modelos/pacientes');
-const personal = require('../modelos/personal');
+const { conCampo } = require('../utilidades/redirigir');
 
 // Mostrar pacientes y emergencias
 async function listar(req, res, next) {
@@ -29,7 +29,6 @@ async function formularioEdicion(req, res, next) {
 
     res.render("pacientes/formulario", {
       paciente,
-      medicos: await personal.listarMedicos(pool),
       error: req.query.error
     });
   } catch (err) {
@@ -42,19 +41,19 @@ async function actualizar(req, res, next) {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return next();
 
-  const volver = (mensaje) => res.redirect(`/pacientes/${id}/editar?error=${encodeURIComponent(mensaje)}`);
+  const volver = (mensaje, campo) => res.redirect(`/pacientes/${id}/editar?error=${encodeURIComponent(mensaje)}${conCampo(campo)}`);
   const datos = pacientes.validarEdicion(req.body);
-  if (datos.error) return volver(datos.error);
+  if (datos.error) return volver(datos.error, datos.campo);
 
   try {
     const resultado = await pool.enTransaccion(client => pacientes.actualizarPaciente(client, id, datos));
     if (resultado.noExiste) return next();
-    if (resultado.error) return volver(resultado.error);
+    if (resultado.error) return volver(resultado.error, resultado.campo);
 
     res.redirect("/pacientes?success=paciente_actualizado");
   } catch (err) {
     // Dos cargas simultáneas del mismo DNI: la restricción UNIQUE de la base frena la segunda
-    if (err.code === '23505') return volver('Ese DNI ya está cargado en otro paciente.');
+    if (err.code === '23505') return volver('Ese DNI ya está cargado en otro paciente.', 'dni');
     next(err);
   }
 }

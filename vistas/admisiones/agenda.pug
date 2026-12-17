@@ -81,13 +81,14 @@ block contenido
                   else
                     form.flex.flex-col.gap-2(method="post" action=`/turnos/${t.id}/aceptar?estado=${filtro}`)
                       label.sr-only(for=`fecha-${t.id}`) Fecha del turno
-                      input(id=`fecha-${t.id}` type="datetime-local" name="fecha_turno" required value=aLocal(t.fecha_turno) min=minimoTurno class="p-1 rounded text-gray-900")
+                      input(id=`fecha-${t.id}` type="datetime-local" name="fecha_turno" required step="1800" value=aLocal(t.fecha_turno) min=minimoTurno class="p-1 rounded text-gray-900")
                       label.sr-only(for=`medico-${t.id}`) Médico
                       select(id=`medico-${t.id}` name="medico_id" required class="p-1 rounded text-gray-900")
+                        //- Viene elegido el médico que pidió el paciente; admisión puede cambiarlo
                         if aptos.length > 1
-                          option(value="" disabled selected) Elegí el médico…
+                          option(value="" disabled selected=!t.medico_id) Elegí el médico…
                         each m in aptos
-                          option(value=m.id)= `${m.nombre} (${m.especialidad || 'sin especialidad'})`
+                          option(value=m.id selected=t.medico_id === m.id)= `${m.nombre} (${m.especialidad || 'sin especialidad'}) · ${FRANJAS[m.franja] ? FRANJAS[m.franja].nombre + ' ' + FRANJAS[m.franja].desde + ' a ' + FRANJAS[m.franja].hasta : 'sin horario'}`
                       button(type="submit" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-1 px-3 rounded") Reservar
                   form(method="post" action=`/turnos/${t.id}/rechazar?estado=${filtro}` onsubmit="return confirm('¿Rechazar este pedido de turno?')")
                     button(type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-1 px-3 rounded") Rechazar

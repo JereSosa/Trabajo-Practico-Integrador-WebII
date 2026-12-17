@@ -1,9 +1,9 @@
-//- Sección "Evaluaciones de enfermería" de la ficha (usa ficha, activa y evaluacionesEnfermeria)
-section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
-  h2.text-xl.font-bold.mb-4.text-blue-300 Evaluaciones de enfermería
+//- Formulario de evaluación de enfermería (modo cargar de la ficha; lo registrado se ve en las hojas por día)
+if puede.enfermeria
+  section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
+    h2.text-xl.font-bold.mb-4.text-blue-300 Evaluaciones de enfermería
 
-  if activa && puede.enfermeria
-    form.mb-6.border.border-gray-600.rounded.p-4(method="POST" action=`/internaciones/${f.id}/enfermeria`)
+    form.mb-6.border.border-gray-600.rounded.p-4(data-borrador="enfermeria" method="POST" action=`/internaciones/${f.id}/enfermeria?modo=cargar`)
       h3.font-semibold.mb-3 Nueva evaluación de enfermería
       p.text-xs.text-gray-400.mb-3 Los signos marcados con * son obligatorios. Tocá un valor frecuente o escribí el medido; al lado se ve en qué rango cae (referencia para adultos, se guarda el valor exacto).
       .grid.gap-4.mb-4(class="grid-cols-1 md:grid-cols-2 lg:grid-cols-3")
@@ -51,21 +51,3 @@ section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
           textarea#enf-plan(name="plan_cuidados" rows="3" maxlength="2000" class="w-full border rounded px-2 py-1 text-black")
           +atajos('enf-plan', OPCIONES.ENFERMERIA.plan, 'sumar')
       button(type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded") Registrar evaluación
-
-  if evaluacionesEnfermeria.length
-    .grid.gap-4
-      each e in evaluacionesEnfermeria
-        article.border.border-gray-600.rounded.p-4
-          p.text-xs.text-gray-400.mb-2 #{formatearFecha(e.fecha)} · #{e.registrado_por_nombre}
-          .flex.flex-wrap.gap-x-6.gap-y-1.text-sm.mb-3
-            span #[strong PA:] #{e.presion_sistolica}/#{e.presion_diastolica} mmHg
-            span #[strong FC:] #{e.frecuencia_cardiaca} lat/min
-            span #[strong FR:] #{e.frecuencia_respiratoria} resp/min
-            span #[strong Temp:] #{e.temperatura} °C
-            span #[strong SatO₂:] #{e.saturacion_oxigeno !== null ? e.saturacion_oxigeno + ' %' : '–'}
-          dl.grid.gap-3(class="grid-cols-1 md:grid-cols-3")
-            +dato('Aspecto general', e.aspecto_general)
-            +dato('Síntomas', e.sintomas)
-            +dato('Plan de cuidados', e.plan_cuidados)
-  else
-    p.text-gray-300 Todavía no hay evaluaciones de enfermería en esta internación.

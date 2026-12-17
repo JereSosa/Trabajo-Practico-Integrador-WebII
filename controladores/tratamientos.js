@@ -8,12 +8,12 @@ async function solicitarEstudio(req, res, next) {
   if (!Number.isInteger(id)) return next();
 
   const datos = tratamientos.validarEstudio(req.body);
-  if (datos.error) return volver(res, id, 'error', datos.error);
+  if (datos.error) return volver(res, id, 'error', datos.error, datos.campo);
 
   try {
     const resultado = await pool.enTransaccion(client =>
       tratamientos.solicitarEstudio(client, id, req.session.usuario.id, datos));
-    if (resultado.error) return volver(res, id, 'error', resultado.error);
+    if (resultado.error) return volver(res, id, 'error', resultado.error, resultado.campo);
     volver(res, id, 'success', 'estudio_solicitado');
   } catch (err) {
     next(err);
@@ -26,12 +26,12 @@ async function indicarMedicacion(req, res, next) {
   if (!Number.isInteger(id)) return next();
 
   const datos = tratamientos.validarMedicacion(req.body);
-  if (datos.error) return volver(res, id, 'error', datos.error);
+  if (datos.error) return volver(res, id, 'error', datos.error, datos.campo);
 
   try {
     const resultado = await pool.enTransaccion(client =>
       tratamientos.indicarMedicacion(client, id, req.session.usuario.id, datos));
-    if (resultado.error) return volver(res, id, 'error', resultado.error);
+    if (resultado.error) return volver(res, id, 'error', resultado.error, resultado.campo);
     volver(res, id, 'success', 'medicacion_indicada');
   } catch (err) {
     next(err);

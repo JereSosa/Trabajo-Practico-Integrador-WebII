@@ -1,9 +1,9 @@
-//- Sección "Estudios" de la ficha (usa f, activa, estudios, tiposEstudio y estadosEstudio)
-section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
-  h2.text-xl.font-bold.mb-4.text-blue-300 Estudios
+//- Pedido de estudios y carga de resultados (modo cargar; el historial completo está en las hojas por día)
+if puede.estudios
+  section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
+    h2.text-xl.font-bold.mb-4.text-blue-300 Estudios
 
-  if activa && puede.estudios
-    form.mb-6.border.border-gray-600.rounded.p-4(method="POST" action=`/internaciones/${f.id}/estudios`)
+    form.mb-6.border.border-gray-600.rounded.p-4(data-borrador="estudio" method="POST" action=`/internaciones/${f.id}/estudios?modo=cargar`)
       h3.font-semibold.mb-3 Solicitar estudio
       .grid.gap-4.mb-4(class="grid-cols-1 md:grid-cols-3")
         div
@@ -19,23 +19,22 @@ section.bg-gray-800.rounded-xl.p-6.shadow-lg.mb-6
               +atajos('est-descripcion', lista, 'sumar', tipo)
       button(type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded") Solicitar estudio
 
-  datalist#lista-resultados
-    each r in OPCIONES.RESULTADOS
-      option(value=r)
-  if estudios.length
-    .grid.gap-4
-      each e in estudios
-        article.border.border-gray-600.rounded.p-4
-          p.text-xs.text-gray-400.mb-2 #{tiposEstudio[e.tipo] || e.tipo} · #{estadosEstudio[e.estado] || e.estado} · solicitado #{formatearFecha(e.solicitado_en)} por Dr. #{e.solicitado_por_nombre}
-          dl.grid.gap-3(class="grid-cols-1 md:grid-cols-2")
-            +dato('Descripción', e.descripcion)
-            +dato('Resultado' + (e.realizado_en ? ' (' + formatearFecha(e.realizado_en) + ')' : ''), e.resultado)
-          if activa && puede.estudios && e.estado === 'solicitado'
-            .flex.flex-wrap.gap-3.mt-3
-              form.flex.gap-2.flex-1(method="POST" action=`/estudios/${e.id}/resultado`)
+    - const pendientes = estudios.filter(e => e.estado === "solicitado")
+    h3.font-semibold.mb-3 Esperando resultado
+    if pendientes.length
+      datalist#lista-resultados
+        each r in OPCIONES.RESULTADOS
+          option(value=r)
+      .grid.gap-3
+        each e in pendientes
+          article.border.border-gray-600.rounded.p-4
+            p.text-sm.mb-2 #[strong #{tiposEstudio[e.tipo] || e.tipo}:] #{e.descripcion}
+            p.text-xs.text-gray-400.mb-3 Solicitado #{formatearFecha(e.solicitado_en)} por Dr. #{e.solicitado_por_nombre}
+            .flex.flex-wrap.gap-3
+              form.flex.gap-2.flex-1(data-borrador=`resultado-${e.id}` method="POST" action=`/estudios/${e.id}/resultado?modo=cargar`)
                 input(type="text" name="resultado" required maxlength="2000" placeholder="Resultado del estudio" aria-label="Resultado del estudio" list="lista-resultados" class="flex-1 border rounded px-2 py-1 text-black")
                 button(type="submit" class="bg-green-600 hover:bg-green-700 text-white font-semibold px-3 py-1 rounded") Cargar resultado
-              form(method="POST" action=`/estudios/${e.id}/cancelar`)
+              form(method="POST" action=`/estudios/${e.id}/cancelar?modo=cargar`)
                 button(type="submit" class="bg-red-600 hover:bg-red-700 text-white font-semibold px-3 py-1 rounded") Cancelar
-  else
-    p.text-gray-300 No se solicitaron estudios en esta internación.
+    else
+      p.text-gray-300 No hay estudios esperando resultado.

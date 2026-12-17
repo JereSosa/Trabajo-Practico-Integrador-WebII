@@ -5,6 +5,7 @@ const pacientes = require('../modelos/pacientes');
 const personal = require('../modelos/personal');
 const turnos = require('../modelos/turnos');
 const { ESPECIALIDADES } = require('../utilidades/etiquetas');
+const { FRANJAS } = require('../modelos/horarios');
 
 // Inicia sesión regenerando el id (evita fijación de sesión) y redirige al guardar
 function iniciarSesion(req, res, usuario, destino) {
@@ -95,6 +96,8 @@ async function registrarPersonal(req, res) {
   const rol = ROLES_PERSONAL.includes(req.body.rol) ? req.body.rol : null;
   // La especialidad solo corresponde a los médicos
   const especialidad = rol === 'medico' ? req.body.especialidad : null;
+  // Y el horario de turnos (mañana o tarde)
+  const franja = rol === 'medico' ? req.body.franja : null;
   const CODIGO_CORRECTO = process.env.CODIGO_REGISTRO_STAFF || 'SOYMEDICO2024';
 
   if (!/^[A-Za-zÁÉÍÓÚáéíóúÑñ ]{2,60}$/.test(nombre))
@@ -107,6 +110,8 @@ async function registrarPersonal(req, res) {
     return res.redirect('/inicio?error=Rol inválido');
   if (rol === 'medico' && !ESPECIALIDADES.includes(especialidad))
     return res.redirect('/inicio?error=Especialidad inválida');
+  if (rol === 'medico' && !Object.hasOwn(FRANJAS, franja))
+    return res.redirect('/inicio?error=Elegí el horario de turnos (mañana o tarde)');
 
   if (codigo_registro !== CODIGO_CORRECTO) {
     return res.redirect('/inicio?error=codigo');
@@ -116,7 +121,7 @@ async function registrarPersonal(req, res) {
     if (await personal.existe(pool, usuario, email)) return res.redirect('/inicio?error=usuario_existente');
 
     const hash = await bcrypt.hash(password, 10);
-    const id = await personal.registrar(pool, { nombre, usuario, email, hash, especialidad, rol });
+    const id = await personal.registrar(pool, { nombre, usuario, email, hash, especialidad, franja, rol });
 
     iniciarSesion(req, res, {
       id,

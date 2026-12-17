@@ -4,6 +4,7 @@ const internaciones = require('../modelos/internaciones');
 const tratamientos = require('../modelos/tratamientos');
 const { formatearFecha, formatearDuracion } = require('../utilidades/formato');
 const { TIPOS_ALTA, ORIGENES } = require('../utilidades/etiquetas');
+const { armarHojas } = require('../utilidades/hojas');
 
 const ayudas = { tiposAlta: TIPOS_ALTA, origenes: ORIGENES, formatearFecha, formatearDuracion };
 
@@ -31,12 +32,17 @@ async function detalle(req, res, next) {
     if (!registro) return next();
 
     const internacionId = registro.internacion_id;
+    // Lo registrado en la internación, en hojas por día (igual que la ficha en modo "ver")
+    const hojas = armarHojas({
+      fechaIngreso: registro.fecha_ingreso,
+      enfermeria: await internaciones.listarEvaluacionesEnfermeria(pool, internacionId),
+      medicas: await internaciones.listarEvaluacionesMedicas(pool, internacionId),
+      estudios: await tratamientos.listarEstudios(pool, internacionId),
+      medicaciones: await tratamientos.listarMedicaciones(pool, internacionId)
+    });
     res.render('historial/detalle', {
       registro,
-      evaluacionesEnfermeria: await internaciones.listarEvaluacionesEnfermeria(pool, internacionId),
-      evaluacionesMedicas: await internaciones.listarEvaluacionesMedicas(pool, internacionId),
-      estudios: await tratamientos.listarEstudios(pool, internacionId),
-      medicaciones: await tratamientos.listarMedicaciones(pool, internacionId),
+      hojas,
       tiposEstudio: tratamientos.TIPOS_ESTUDIO,
       estadosEstudio: tratamientos.ESTADOS_ESTUDIO,
       vias: tratamientos.VIAS,

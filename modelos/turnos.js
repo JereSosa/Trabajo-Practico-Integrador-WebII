@@ -14,21 +14,21 @@ function ahoraLocal(ahora = new Date()) {
 // Valida una fecha de <input type="datetime-local">. Devuelve { error } o { fechaTurno }
 function validarFecha(fecha_turno, ahora = new Date()) {
   if (typeof fecha_turno !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(fecha_turno)) {
-    return { error: 'Fecha y hora inválidas' };
+    return { error: 'Fecha y hora inválidas', campo: 'fecha_turno' };
   }
   const fechaTurno = new Date(`${fecha_turno}:00${OFFSET_ZONA}`);
-  if (Number.isNaN(fechaTurno.getTime())) return { error: 'Fecha y hora inválidas' };
-  if (fechaTurno <= ahora) return { error: 'La fecha del turno debe ser futura' };
+  if (Number.isNaN(fechaTurno.getTime())) return { error: 'Fecha y hora inválidas', campo: 'fecha_turno' };
+  if (fechaTurno <= ahora) return { error: 'La fecha del turno debe ser futura', campo: 'fecha_turno' };
   return { fechaTurno };
 }
 
 // Valida los datos del formulario. Devuelve { error } o { fechaTurno, especialidad, motivo }
 function validarTurno({ fecha_turno, especialidad, motivo_turno }, ahora = new Date()) {
   const motivo = typeof motivo_turno === 'string' ? motivo_turno.trim() : '';
-  if (!motivo) return { error: 'El motivo del turno es obligatorio' };
-  if (motivo.length > 500) return { error: 'El motivo del turno es demasiado largo' };
+  if (!motivo) return { error: 'El motivo del turno es obligatorio', campo: 'motivo_turno' };
+  if (motivo.length > 500) return { error: 'El motivo del turno es demasiado largo', campo: 'motivo_turno' };
 
-  if (!ESPECIALIDADES.includes(especialidad)) return { error: 'Especialidad inválida' };
+  if (!ESPECIALIDADES.includes(especialidad)) return { error: 'Especialidad inválida', campo: 'especialidad' };
 
   const fecha = validarFecha(fecha_turno, ahora);
   if (fecha.error) return fecha;
@@ -37,12 +37,12 @@ function validarTurno({ fecha_turno, especialidad, motivo_turno }, ahora = new D
 }
 
 // El paciente pide un turno: queda 'solicitado' hasta que admisión lo acepte (puede pedir varios)
-async function crearTurno(client, { pacienteId, fechaTurno, especialidad, motivo }) {
+async function crearTurno(client, { pacienteId, fechaTurno, especialidad, motivo, medicoId = null }) {
   const { rows } = await client.query(
-    `INSERT INTO turnos (paciente_id, motivo_turno, fecha, fecha_turno, especialidad, estado)
-     VALUES ($1, $2, NOW(), $3, $4, 'solicitado')
+    `INSERT INTO turnos (paciente_id, motivo_turno, fecha, fecha_turno, especialidad, estado, medico_id)
+     VALUES ($1, $2, NOW(), $3, $4, 'solicitado', $5)
      RETURNING id`,
-    [pacienteId, motivo, fechaTurno, especialidad]
+    [pacienteId, motivo, fechaTurno, especialidad, medicoId]
   );
   return rows[0].id;
 }
@@ -82,7 +82,7 @@ function puedeAtender(especialidadMedico, especialidadTurno) {
 
 // Médicos a los que admisión puede asignar turnos
 async function listarMedicos(client) {
-  const { rows } = await client.query("SELECT id, nombre, especialidad FROM medicos WHERE rol = 'medico' ORDER BY nombre");
+  const { rows } = await client.query("SELECT id, nombre, especialidad, franja FROM medicos WHERE rol = 'medico' ORDER BY nombre");
   return rows;
 }
 

@@ -21,6 +21,8 @@ async function editar(req, res) {
   const { id } = req.params;
   const { estado, sexo, paciente_id } = req.body;
   const pacienteNuevo = paciente_id ? Number(paciente_id) : null;
+  // Motivo de internación escrito (o corregido) en el modal; si viene vacío se usa el de la derivación
+  const motivo = typeof req.body.motivo === 'string' ? req.body.motivo.trim().slice(0, 2000) : '';
 
   try {
     // Enfermería solo puede liberar una cama que estaba higienizándose, nunca asignar pacientes
@@ -37,6 +39,7 @@ async function editar(req, res) {
       estado,
       sexo,
       pacienteNuevo,
+      motivo,
       usuarioId: req.session.usuario.id
     }));
 

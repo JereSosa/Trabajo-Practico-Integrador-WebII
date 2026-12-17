@@ -1,24 +1,27 @@
 // Lógica del paciente: edición por admisión, perfil del portal (solo datos de contacto) e historial propio.
 // Las funciones reciben un `client` (o el pool) para poder probarlas dentro de una transacción.
 
+const { leerObraSocial } = require('../utilidades/obraSocial');
+
 const TELEFONO = /^[0-9\-+ ]{8,20}$/;
 const DNI = /^\d{7,8}$/;
 
 const texto = (v) => (typeof v === 'string' ? v.trim() : '');
 
 // Valida los datos de contacto editables. Devuelve { error } o { telefono, direccion, contactoEmergencia, obraSocial }
-function validarContacto({ telefono, direccion, contacto_emergencia, obra_social }) {
+function validarContacto(body) {
+  const { telefono, direccion, contacto_emergencia } = body;
   const tel = texto(telefono);
   const emergencia = texto(contacto_emergencia);
   const dir = texto(direccion);
-  const obra = texto(obra_social);
+  const obra = leerObraSocial(body);
 
-  if (!TELEFONO.test(tel)) return { error: 'Teléfono inválido' };
-  if (emergencia && !TELEFONO.test(emergencia)) return { error: 'Contacto de emergencia inválido' };
-  if (dir.length > 200) return { error: 'La dirección es demasiado larga' };
-  if (obra.length > 100) return { error: 'La obra social es demasiado larga' };
+  if (!TELEFONO.test(tel)) return { error: 'Teléfono inválido', campo: 'telefono' };
+  if (emergencia && !TELEFONO.test(emergencia)) return { error: 'Contacto de emergencia inválido', campo: 'contacto_emergencia' };
+  if (dir.length > 200) return { error: 'La dirección es demasiado larga', campo: 'direccion' };
+  if (obra.error) return obra;
 
-  return { telefono: tel, direccion: dir || null, contactoEmergencia: emergencia || null, obraSocial: obra || null };
+  return { telefono: tel, direccion: dir || null, contactoEmergencia: emergencia || null, obraSocial: obra.valor };
 }
 
 // Lista general: motivo de atención, médico derivante y ubicación de cada paciente
@@ -87,20 +90,21 @@ async function buscarPorId(client, pacienteId) {
   return rows[0] || null;
 }
 
+// El email no distingue mayúsculas: Ana@Mail.com y ana@mail.com son la misma cuenta
 async function buscarPorEmail(client, email) {
-  const { rows } = await client.query('SELECT * FROM pacientes WHERE email = $1', [email]);
+  const { rows } = await client.query('SELECT * FROM pacientes WHERE lower(email) = lower(trim($1))', [email]);
   return rows[0] || null;
 }
 
 async function existeEmail(client, email) {
-  const { rowCount } = await client.query('SELECT 1 FROM pacientes WHERE email = $1', [email]);
+  const { rowCount } = await client.query('SELECT 1 FROM pacientes WHERE lower(email) = lower(trim($1))', [email]);
   return rowCount > 0;
 }
 
 // Cuenta nueva desde el registro: la contraseña llega ya convertida en hash
 async function registrar(client, { nombre, email, hash, telefono, sexo }) {
   await client.query(
-    'INSERT INTO pacientes (nombre, email, password, telefono, sexo) VALUES ($1, $2, $3, $4, $5)',
+    'INSERT INTO pacientes (nombre, email, password, telefono, sexo) VALUES ($1, lower(trim($2)), $3, $4, $5)',
     [nombre, email, hash, telefono, sexo]
   );
 }
@@ -120,7 +124,16 @@ async function listarNombres(client) {
 async function listarSinCama(client) {
   const { rows } = await client.query(`
     SELECT id, nombre, dni, tipo_sangre, sexo, fecha_nacimiento,
-      (SELECT motivo_derivacion FROM derivaciones WHERE paciente_id = pacientes.id ORDER BY creado_en DESC LIMIT 1) as motivo_derivacion
+      -- Motivo sugerido para la internación: la derivación sin internar o, si no hay, el turno confirmado
+      COALESCE(
+        (SELECT d.motivo_derivacion FROM derivaciones d
+          WHERE d.paciente_id = pacientes.id
+            AND NOT EXISTS (SELECT 1 FROM internaciones i WHERE i.derivacion_id = d.id)
+          ORDER BY d.creado_en DESC, d.id DESC LIMIT 1),
+        (SELECT t.motivo_turno FROM turnos t
+          WHERE t.paciente_id = pacientes.id AND t.estado = 'pendiente'
+          ORDER BY t.fecha_turno, t.id LIMIT 1)
+      ) AS motivo_sugerido
     FROM pacientes
     WHERE NOT es_nn
       AND id NOT IN (SELECT paciente_id FROM camas WHERE paciente_id IS NOT NULL)
@@ -154,53 +167,35 @@ async function completarDatos(client, pacienteId, datos) {
 
 // Valida la edición que hace admisión. Devuelve { error } o { nombre, telefono, dni, medicoId, motivo }.
 // El DNI vacío no borra el que ya tiene el paciente; su formato se revisa al guardarlo, solo si cambia
-function validarEdicion({ nombre, telefono, dni, medico_id, motivo_derivacion }) {
-  const datos = { nombre: texto(nombre), telefono: texto(telefono) || null, dni: texto(dni).replace(/\./g, '') || null, medicoId: null, motivo: texto(motivo_derivacion) };
+function validarEdicion(body) {
+  const { nombre, telefono, dni } = body;
+  const datos = { nombre: texto(nombre), telefono: texto(telefono) || null, dni: texto(dni).replace(/\./g, '') || null };
 
-  if (datos.nombre.length < 2) return { error: 'El nombre es obligatorio.' };
-  if (datos.nombre.length > 100) return { error: 'El nombre admite hasta 100 caracteres.' };
-  if (datos.telefono && !TELEFONO.test(datos.telefono)) return { error: 'El teléfono debe tener entre 8 y 20 números.' };
-  if (datos.motivo.length > 2000) return { error: 'El motivo admite hasta 2000 caracteres.' };
-  if (texto(medico_id)) {
-    datos.medicoId = Number(medico_id);
-    if (!Number.isInteger(datos.medicoId)) return { error: 'El médico seleccionado no es válido.' };
-  }
+  if (datos.nombre.length < 2) return { error: 'El nombre es obligatorio.', campo: 'nombre' };
+  if (datos.nombre.length > 100) return { error: 'El nombre admite hasta 100 caracteres.', campo: 'nombre' };
+  if (datos.telefono && !TELEFONO.test(datos.telefono)) return { error: 'El teléfono debe tener entre 8 y 20 números.', campo: 'telefono' };
+  const obra = leerObraSocial(body);
+  if (obra.error) return obra;
+  datos.obraSocial = obra.valor;
   return datos;
 }
 
-// Actualiza al paciente y, si se eligió un médico, su derivación. Devuelve { noExiste }, { error } o { ok }
+// Actualiza los datos del paciente (admisión no asigna camas ni derivaciones desde acá).
+// Devuelve { noExiste }, { error } o { ok }
 async function actualizarPaciente(client, pacienteId, datos) {
-  if (datos.medicoId) {
-    const medico = await client.query("SELECT 1 FROM medicos WHERE id = $1 AND rol = 'medico'", [datos.medicoId]);
-    if (!medico.rowCount) return { error: 'El médico seleccionado no es válido.' };
-  }
-
   const actual = await client.query('SELECT dni FROM pacientes WHERE id = $1 FOR UPDATE', [pacienteId]);
   if (!actual.rowCount) return { noExiste: true };
   if (datos.dni === actual.rows[0].dni) datos = { ...datos, dni: null };
-  if (datos.dni && !DNI.test(datos.dni)) return { error: 'El DNI debe tener 7 u 8 números.' };
+  if (datos.dni && !DNI.test(datos.dni)) return { error: 'El DNI debe tener 7 u 8 números.', campo: 'dni' };
   if (datos.dni) {
     const otro = await client.query('SELECT 1 FROM pacientes WHERE dni = $1 AND id <> $2', [datos.dni, pacienteId]);
-    if (otro.rowCount) return { error: 'Ese DNI ya está cargado en otro paciente.' };
+    if (otro.rowCount) return { error: 'Ese DNI ya está cargado en otro paciente.', campo: 'dni' };
   }
 
   await client.query(
-    'UPDATE pacientes SET nombre = $1, telefono = $2, dni = COALESCE($3, dni) WHERE id = $4',
-    [datos.nombre, datos.telefono, datos.dni, pacienteId]
+    'UPDATE pacientes SET nombre = $1, telefono = $2, dni = COALESCE($3, dni), obra_social = $4 WHERE id = $5',
+    [datos.nombre, datos.telefono, datos.dni, datos.obraSocial, pacienteId]
   );
-
-  if (datos.medicoId) {
-    const derivacion = await client.query(
-      "UPDATE derivaciones SET medico_id = $1, motivo_derivacion = COALESCE(NULLIF($2, ''), motivo_derivacion) WHERE paciente_id = $3",
-      [datos.medicoId, datos.motivo, pacienteId]
-    );
-    if (!derivacion.rowCount) {
-      await client.query(
-        'INSERT INTO derivaciones (paciente_id, medico_id, motivo_derivacion, creado_en) VALUES ($1, $2, $3, NOW())',
-        [pacienteId, datos.medicoId, datos.motivo || 'Sin especificar']
-      );
-    }
-  }
   return { ok: true };
 }
 

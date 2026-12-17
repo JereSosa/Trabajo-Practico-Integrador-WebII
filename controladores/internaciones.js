@@ -2,6 +2,7 @@ const pool = require('../configuracion/conexionBD');
 const { formatearFecha, calcularEdad } = require('../utilidades/formato');
 const { ORIGENES, ESTADOS_INTERNACION } = require('../utilidades/etiquetas');
 const { volverAFicha: volver } = require('../utilidades/redirigir');
+const { armarHojas } = require('../utilidades/hojas');
 const internaciones = require('../modelos/internaciones');
 const tratamientos = require('../modelos/tratamientos');
 const admision = require('../modelos/admision');
@@ -20,6 +21,12 @@ async function verFicha(req, res, next) {
     const evaluacionesMedicas = await internaciones.listarEvaluacionesMedicas(pool, id);
     const estudios = await tratamientos.listarEstudios(pool, id);
     const medicaciones = await tratamientos.listarMedicaciones(pool, id);
+    const otras = await internaciones.otrasInternaciones(pool, ficha.paciente_id, id);
+
+    // Dos modos: "ver" (solo lectura, en hojas por día) y "cargar" (formularios), este solo para quien carga datos
+    const rol = req.session.usuario.rol;
+    const puedeCargar = ficha.estado === 'activa' && (rol === 'medico' || rol === 'enfermero');
+    const modo = puedeCargar && req.query.modo === 'cargar' ? 'cargar' : 'ver';
 
     // Una internación activa en emergencias se puede trasladar a una cama libre de sala
     const enEmergencia = ficha.estado === 'activa' && camas.esAlaEmergencia(ficha.ala);
@@ -27,17 +34,23 @@ async function verFicha(req, res, next) {
 
     // Un NN internado se puede vincular con un paciente ya registrado (solo lo ve quien puede identificarlo)
     const puedeIdentificar = ficha.estado === 'activa' && ficha.es_nn && ['medico', 'admision'].includes(req.session.usuario.rol);
-    const vinculables = puedeIdentificar ? await emergencias.pacientesVinculables(pool) : [];
+    const buscar = typeof req.query.buscar === 'string' ? req.query.buscar.trim().slice(0, 100) : '';
+    const vinculables = puedeIdentificar ? await emergencias.pacientesVinculables(pool, buscar) : [];
 
     res.render('internaciones/ficha', {
       ficha,
       vinculables,
+      buscar,
       enEmergencia,
       camasSala,
       evaluacionesEnfermeria,
       evaluacionesMedicas,
       estudios,
       medicaciones,
+      hojas: armarHojas({ fechaIngreso: ficha.fecha_ingreso, enfermeria: evaluacionesEnfermeria, medicas: evaluacionesMedicas, estudios, medicaciones }),
+      otras,
+      modo,
+      puedeCargar,
       tiposEstudio: tratamientos.TIPOS_ESTUDIO,
       estadosEstudio: tratamientos.ESTADOS_ESTUDIO,
       vias: tratamientos.VIAS,
@@ -60,12 +73,12 @@ async function guardarAntecedentes(req, res, next) {
   if (!Number.isInteger(id)) return next();
 
   const datos = internaciones.validarAntecedentes(req.body);
-  if (datos.error) return volver(res, id, 'error', datos.error);
+  if (datos.error) return volver(res, id, 'error', datos.error, datos.campo);
 
   try {
     const resultado = await pool.enTransaccion(client =>
       internaciones.guardarAntecedentes(client, id, req.session.usuario.id, datos));
-    if (resultado.error) return volver(res, id, 'error', resultado.error);
+    if (resultado.error) return volver(res, id, 'error', resultado.error, resultado.campo);
     volver(res, id, 'success', 'antecedentes');
   } catch (err) {
     next(err);
@@ -78,12 +91,12 @@ async function registrarEnfermeria(req, res, next) {
   if (!Number.isInteger(id)) return next();
 
   const datos = internaciones.validarEvaluacionEnfermeria(req.body);
-  if (datos.error) return volver(res, id, 'error', datos.error);
+  if (datos.error) return volver(res, id, 'error', datos.error, datos.campo);
 
   try {
     const resultado = await pool.enTransaccion(client =>
       internaciones.registrarEvaluacionEnfermeria(client, id, req.session.usuario.id, datos));
-    if (resultado.error) return volver(res, id, 'error', resultado.error);
+    if (resultado.error) return volver(res, id, 'error', resultado.error, resultado.campo);
     volver(res, id, 'success', 'enfermeria');
   } catch (err) {
     next(err);
@@ -96,12 +109,12 @@ async function registrarEvaluacionMedica(req, res, next) {
   if (!Number.isInteger(id)) return next();
 
   const datos = internaciones.validarEvaluacionMedica(req.body);
-  if (datos.error) return volver(res, id, 'error', datos.error);
+  if (datos.error) return volver(res, id, 'error', datos.error, datos.campo);
 
   try {
     const resultado = await pool.enTransaccion(client =>
       internaciones.registrarEvaluacionMedica(client, id, req.session.usuario.id, datos));
-    if (resultado.error) return volver(res, id, 'error', resultado.error);
+    if (resultado.error) return volver(res, id, 'error', resultado.error, resultado.campo);
     volver(res, id, 'success', 'evaluacion_medica');
   } catch (err) {
     next(err);
@@ -120,7 +133,7 @@ async function cancelar(req, res, next) {
       motivo: req.body.motivo_cancelacion,
       camaSinUso: req.body.cama_sin_uso === 'on'
     }));
-    if (resultado.error) return volver(res, id, 'error', resultado.error);
+    if (resultado.error) return volver(res, id, 'error', resultado.error, resultado.campo);
     volver(res, id, 'success', 'cancelada');
   } catch (err) {
     next(err);
@@ -132,12 +145,12 @@ async function identificar(req, res, next) {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return next();
 
-  const datos = admision.validarPaciente(req.body);
-  if (datos.error) return volver(res, id, 'error', datos.error);
+  const datos = admision.validarPaciente(req.body, new Date(), { obraSocialObligatoria: false });
+  if (datos.error) return volver(res, id, 'error', datos.error, datos.campo);
 
   try {
     const resultado = await pool.enTransaccion(client => emergencias.identificarPaciente(client, id, datos));
-    if (resultado.error) return volver(res, id, 'error', resultado.error);
+    if (resultado.error) return volver(res, id, 'error', resultado.error, resultado.campo);
     volver(res, id, 'success', resultado.fusionado ? 'identificado_fusionado' : 'identificado');
   } catch (err) {
     // Otro alta con el mismo DNI en simultáneo
@@ -156,7 +169,7 @@ async function vincular(req, res, next) {
 
   try {
     const resultado = await pool.enTransaccion(client => emergencias.vincularPaciente(client, id, pacienteId));
-    if (resultado.error) return volver(res, id, 'error', resultado.error);
+    if (resultado.error) return volver(res, id, 'error', resultado.error, resultado.campo);
     volver(res, id, 'success', 'identificado_fusionado');
   } catch (err) {
     next(err);
@@ -173,7 +186,7 @@ async function trasladar(req, res, next) {
 
   try {
     const resultado = await pool.enTransaccion(client => emergencias.trasladarASala(client, id, camaId));
-    if (resultado.error) return volver(res, id, 'error', resultado.error);
+    if (resultado.error) return volver(res, id, 'error', resultado.error, resultado.campo);
     volver(res, id, 'success', 'trasladado');
   } catch (err) {
     if (err.code === '23505') return volver(res, id, 'error', 'La cama fue tomada por otro paciente: elija otra.');

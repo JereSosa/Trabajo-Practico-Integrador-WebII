@@ -17,7 +17,7 @@ html(lang="es")
       /* En celular las tablas anchas se desplazan dentro de su propio espacio */
       @media (max-width: 768px) { table { display: block; overflow-x: auto; } }
 
-  body(class="min-h-screen bg-gradient-to-r from-gray-900 via-gray-800 to-gray-700 text-white relative overflow-x-hidden")
+  body(data-usuario=usuario ? usuario.rol + '-' + usuario.id : '' data-campo-error=campoError || '' data-mensaje-error=errorForm || '' class="min-h-screen bg-gradient-to-r from-gray-900 via-gray-800 to-gray-700 text-white relative overflow-x-hidden")
     //====================================================================================
     // ENCABEZADO: inicio, navegación del paciente y sesión
     //====================================================================================
@@ -260,6 +260,11 @@ html(lang="es")
               option(value="" disabled selected) Seleccioná…
               each e in ESPECIALIDADES
                 option(value=e)= e
+            label.block.mb-1(for="rs-franja") Horario de turnos (solo médicos):
+            select(id="rs-franja" name="franja" required class="w-full border p-2 rounded")
+              option(value="" disabled selected) Seleccioná…
+              each f, clave in FRANJAS
+                option(value=clave)= `${f.nombre} (${f.desde} a ${f.hasta})`
           label.block.mb-1(for="rs-codigo_registro") Código de registro:
           input(type="password" id="rs-codigo_registro" name="codigo_registro" required class="w-full border p-2 rounded")
           button(type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded")
@@ -411,6 +416,7 @@ html(lang="es")
           const esMedico = selRol.value === 'medico';
           $('rs-bloque-especialidad').classList.toggle('hidden', !esMedico);
           $('rs-especialidad').required = esMedico;
+          $('rs-franja').required = esMedico;
         });
 
         // Auto-cerrar el aviso después de 6 segundos
@@ -439,3 +445,5 @@ html(lang="es")
 
       });
 
+    include _developer
+    include _borradores

@@ -64,7 +64,7 @@ function validarAntecedentes(body) {
   const datos = {};
   for (const campo of CAMPOS_ANTECEDENTES) {
     const valor = texto(body[campo]);
-    if (valor.length > MAX_TEXTO) return { error: `El campo ${campo.replace(/_/g, ' ')} es demasiado largo (máximo ${MAX_TEXTO} caracteres).` };
+    if (valor.length > MAX_TEXTO) return { error: `El campo ${campo.replace(/_/g, ' ')} es demasiado largo (máximo ${MAX_TEXTO} caracteres).`, campo };
     datos[campo] = valor || null;
   }
   return datos;
@@ -109,26 +109,26 @@ function validarEvaluacionEnfermeria(body) {
 
   for (const [campo, etiqueta, min, max] of SIGNOS_ENTEROS) {
     const valor = texto(body[campo]);
-    if (!valor) return { error: `${etiqueta} es obligatoria.` };
-    if (!/^\d{1,3}$/.test(valor)) return { error: `${etiqueta} debe ser un número entero.` };
+    if (!valor) return { error: `${etiqueta} es obligatoria.`, campo };
+    if (!/^\d{1,3}$/.test(valor)) return { error: `${etiqueta} debe ser un número entero.`, campo };
     const numero = Number(valor);
-    if (numero < min || numero > max) return { error: `${etiqueta} debe estar entre ${min} y ${max}.` };
+    if (numero < min || numero > max) return { error: `${etiqueta} debe estar entre ${min} y ${max}.`, campo };
     datos[campo] = numero;
   }
   if (datos.presion_sistolica <= datos.presion_diastolica) {
-    return { error: 'La presión sistólica debe ser mayor que la diastólica.' };
+    return { error: 'La presión sistólica debe ser mayor que la diastólica.', campo: 'presion_sistolica' };
   }
 
   const temperatura = texto(body.temperatura).replace(',', '.');
-  if (!temperatura) return { error: 'La temperatura es obligatoria.' };
-  if (!/^\d{2}(\.\d)?$/.test(temperatura)) return { error: 'La temperatura debe ser un número con a lo sumo un decimal.' };
-  if (Number(temperatura) < 30 || Number(temperatura) > 45) return { error: 'La temperatura debe estar entre 30 y 45 °C.' };
+  if (!temperatura) return { error: 'La temperatura es obligatoria.', campo: 'temperatura' };
+  if (!/^\d{2}(\.\d)?$/.test(temperatura)) return { error: 'La temperatura debe ser un número con a lo sumo un decimal.', campo: 'temperatura' };
+  if (Number(temperatura) < 30 || Number(temperatura) > 45) return { error: 'La temperatura debe estar entre 30 y 45 °C.', campo: 'temperatura' };
   datos.temperatura = Number(temperatura);
 
   const saturacion = texto(body.saturacion_oxigeno);
   if (saturacion) {
     if (!/^\d{1,3}$/.test(saturacion) || Number(saturacion) < 50 || Number(saturacion) > 100) {
-      return { error: 'La saturación de oxígeno debe ser un entero entre 50 y 100.' };
+      return { error: 'La saturación de oxígeno debe ser un entero entre 50 y 100.', campo: 'saturacion_oxigeno' };
     }
     datos.saturacion_oxigeno = Number(saturacion);
   } else {
@@ -137,7 +137,7 @@ function validarEvaluacionEnfermeria(body) {
 
   for (const campo of ['aspecto_general', 'sintomas', 'plan_cuidados']) {
     const valor = texto(body[campo]);
-    if (valor.length > MAX_TEXTO) return { error: `El campo ${campo.replace(/_/g, ' ')} es demasiado largo (máximo ${MAX_TEXTO} caracteres).` };
+    if (valor.length > MAX_TEXTO) return { error: `El campo ${campo.replace(/_/g, ' ')} es demasiado largo (máximo ${MAX_TEXTO} caracteres).`, campo };
     datos[campo] = valor || null;
   }
   return datos;
@@ -176,11 +176,11 @@ async function listarEvaluacionesEnfermeria(client, internacionId) {
 // Valida una evaluación médica: el diagnóstico es obligatorio, el resto es opcional
 function validarEvaluacionMedica(body) {
   const diagnostico = texto(body.diagnostico);
-  if (!diagnostico) return { error: 'El diagnóstico es obligatorio.' };
+  if (!diagnostico) return { error: 'El diagnóstico es obligatorio.', campo: 'diagnostico' };
   const datos = { diagnostico };
   for (const campo of ['diagnostico', 'plan_tratamiento', 'observaciones']) {
     const valor = texto(body[campo]);
-    if (valor.length > MAX_TEXTO) return { error: 'El campo ' + campo.replace(/_/g, ' ') + ' es demasiado largo (máximo ' + MAX_TEXTO + ' caracteres).' };
+    if (valor.length > MAX_TEXTO) return { error: 'El campo ' + campo.replace(/_/g, ' ') + ' es demasiado largo (máximo ' + MAX_TEXTO + ' caracteres).', campo };
     datos[campo] = valor || null;
   }
   return datos;
@@ -215,8 +215,8 @@ async function listarEvaluacionesMedicas(client, internacionId) {
 // higienizando en otro caso. Devuelve { error } o { ok, camaId }
 async function cancelarInternacion(client, { internacionId, medicoId, motivo, camaSinUso }) {
   const motivoFinal = texto(motivo);
-  if (!motivoFinal) return { error: 'El motivo de la cancelación es obligatorio.' };
-  if (motivoFinal.length > MAX_TEXTO) return { error: `El motivo es demasiado largo (máximo ${MAX_TEXTO} caracteres).` };
+  if (!motivoFinal) return { error: 'El motivo de la cancelación es obligatorio.', campo: 'motivo_cancelacion' };
+  if (motivoFinal.length > MAX_TEXTO) return { error: `El motivo es demasiado largo (máximo ${MAX_TEXTO} caracteres).`, campo: 'motivo_cancelacion' };
 
   const previa = await client.query('SELECT paciente_id FROM internaciones WHERE id = $1', [internacionId]);
   if (!previa.rowCount) return { error: 'La internación no existe.' };
@@ -269,7 +269,20 @@ async function pacientesPorAla(client, ala) {
   return rows;
 }
 
+// Las demás internaciones del mismo paciente (cada ingreso tiene su propia ficha), la más reciente primero
+async function otrasInternaciones(client, pacienteId, internacionId) {
+  const { rows } = await client.query(`
+    SELECT i.id, i.estado, i.motivo, i.fecha_ingreso, i.fecha_egreso, h.id AS historial_id
+    FROM internaciones i
+    LEFT JOIN historial_clinico h ON h.internacion_id = i.id
+    WHERE i.paciente_id = $1 AND i.id <> $2
+    ORDER BY i.fecha_ingreso DESC, i.id DESC
+  `, [pacienteId, internacionId]);
+  return rows;
+}
+
 module.exports = {
+  otrasInternaciones,
   pacientesPorAla, cancelarInternacion, MAX_TEXTO, texto, obtenerFicha, internacionActiva, validarAntecedentes, guardarAntecedentes,
   validarEvaluacionEnfermeria, registrarEvaluacionEnfermeria, listarEvaluacionesEnfermeria,
   validarEvaluacionMedica, registrarEvaluacionMedica, listarEvaluacionesMedicas

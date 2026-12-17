@@ -1,5 +1,7 @@
 extends ../layout
 
+include ../_obra-social
+
 mixin campo(id, etiqueta, atributos)
   div
     label.block.mb-1(for=id)= etiqueta
@@ -34,7 +36,7 @@ block contenido
           span.bg-indigo-600.text-white.text-xs.font-bold.px-2.py-1.rounded Paciente nuevo
           |  Es su primera atención: se creará la cuenta del paciente.
 
-      form#form-admision(action="/admisiones" method="post" class="space-y-4")
+      form#form-admision(data-borrador=`admision-${dni}` action="/admisiones" method="post" class="space-y-4")
         input(type="hidden" name="dni" value=dni)
 
         fieldset.space-y-4
@@ -45,7 +47,9 @@ block contenido
             +campo('telefono', 'Teléfono:', { type: 'text', maxlength: 30 })
             +campo('contacto_emergencia', 'Contacto de emergencia:', { type: 'text', maxlength: 30 })
             +campo('fecha_nacimiento', 'Fecha de nacimiento:', { type: 'date', required: true, max: hoy, min: '1900-01-01' })
-            +campo('obra_social', 'Obra social / seguro médico:', { type: 'text', maxlength: 100 })
+            div
+              label.block.mb-1(for="obra_social") Obra social / seguro médico:
+              +obraSocial(valores.obra_social, valores.obra_social_otra, { clase: 'w-full border p-2 rounded' })
             div
               label.block.mb-1(for="sexo") Sexo:
               select#sexo(name="sexo" required class="w-full border p-2 rounded")
@@ -63,7 +67,7 @@ block contenido
           legend.text-lg.font-bold.text-blue-800.mb-2 Internación
           div
             label.block.mb-1(for="origen") Origen:
-            select#origen(name="origen" class="w-full border p-2 rounded")
+            select#origen(name="origen" class="w-full border p-2 rounded" data-motivo-derivacion=origenes.derivacion ? origenes.derivacion.motivo_derivacion : '')
               each nombre, clave in nombresOrigen
                 - const disponible = clave === 'admision' || (clave === 'turno' && origenes.turnos.length) || (clave === 'derivacion' && origenes.derivacion)
                 option(value=clave selected=(valores.origen || 'admision') === clave disabled=!disponible)= nombre + (disponible ? '' : ' (sin pendientes)')
@@ -72,11 +76,12 @@ block contenido
               label.block.mb-1(for="turno_id") Turno pendiente (si el origen es Turno):
               select#turno_id(name="turno_id" class="w-full border p-2 rounded")
                 each t in origenes.turnos
-                  option(value=t.id selected=String(valores.turno_id) === String(t.id))= `${new Date(t.fecha_turno).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })} – ${t.especialidad || 'Sin especialidad'}`
+                  option(value=t.id data-motivo=t.motivo_turno || '' selected=String(valores.turno_id) === String(t.id))= `${new Date(t.fecha_turno).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })} – ${t.especialidad || 'Sin especialidad'}`
           if origenes.derivacion
             p.text-sm.text-gray-600 Derivación pendiente de #{origenes.derivacion.medico ? 'Dr. ' + origenes.derivacion.medico : 'un médico'}: #{origenes.derivacion.motivo_derivacion}
           div
             label.block.mb-1(for="motivo") Motivo de internación:
+            p.text-xs.text-gray-600.mb-1 Se completa con el motivo del turno o de la derivación; se puede modificar.
             textarea#motivo(name="motivo" rows="3" required maxlength="2000" class="w-full border p-2 rounded")= valores.motivo || ''
           div
             label.block.mb-1(for="cama_id") Cama (libre e higienizada):
@@ -105,4 +110,30 @@ block contenido
         };
         sexo.addEventListener('change', filtrar);
         filtrar();
+      });
+
+    //- El motivo sigue al origen elegido (turno o derivación) mientras no se lo haya escrito a mano
+    script.
+      document.addEventListener('DOMContentLoaded', function () {
+        const origen = document.getElementById('origen');
+        const turno = document.getElementById('turno_id');
+        const motivo = document.getElementById('motivo');
+        if (!origen || !motivo) return;
+        const sugerido = function () {
+          if (origen.value === 'turno' && turno && turno.selectedOptions[0]) return turno.selectedOptions[0].dataset.motivo || '';
+          if (origen.value === 'derivacion') return origen.dataset.motivoDerivacion || '';
+          return '';
+        };
+        let ultimo = sugerido();
+        const actualizar = function () {
+          const nuevo = sugerido();
+          // Solo se reemplaza si el campo está vacío o tiene el motivo que se puso solo
+          if (!motivo.value.trim() || motivo.value === ultimo) motivo.value = nuevo;
+          ultimo = nuevo;
+        };
+        origen.addEventListener('change', actualizar);
+        if (turno) turno.addEventListener('change', function () {
+          if (origen.value !== 'turno') origen.value = 'turno';
+          actualizar();
+        });
       });

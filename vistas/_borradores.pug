@@ -1,0 +1,151 @@
+//- Borradores de formularios: lo escrito y no guardado no se pierde, y el campo rechazado por el servidor queda marcado.
+//- Cada form(data-borrador) guarda sus cambios en sessionStorage (solo esta pestaña) por usuario, página y formulario.
+//- Si al guardar el servidor vuelve con error, o si se guarda otro formulario de la misma página,
+//- lo escrito se recupera. Se borra solo cuando ese formulario se guardó bien (?success=) o al cerrar sesión.
+//- Nunca se guardan contraseñas ni campos ocultos.
+script.
+  // Corre después de los scripts de cada vista, así lo recuperado actualiza rangos y atajos
+  document.addEventListener('DOMContentLoaded', function () {
+    var PREFIJO = 'borrador:';
+    var almacen;
+    try { almacen = window.sessionStorage; almacen.setItem(PREFIJO + 'prueba', '1'); almacen.removeItem(PREFIJO + 'prueba'); } catch (e) { return; }
+
+    var usuario = document.body.dataset.usuario || '';
+    var limpiarTodo = function () {
+      Object.keys(almacen).forEach(function (k) { if (k.indexOf(PREFIJO) === 0) almacen.removeItem(k); });
+    };
+    // Sin sesión no queda nada guardado (otra persona puede usar la misma computadora)
+    if (!usuario) { limpiarTodo(); return; }
+    document.querySelectorAll('a[href="/logout"]').forEach(function (a) { a.addEventListener('click', limpiarTodo); });
+
+    var clave = function (form) {
+      return PREFIJO + usuario + ':' + location.pathname + ':' + (form.dataset.borrador || form.getAttribute('action') || '');
+    };
+    var guardable = function (el) {
+      return el.name && !el.disabled && !['password', 'hidden', 'file', 'submit', 'button', 'reset'].includes(el.type);
+    };
+    // Cada campo se identifica por su nombre y su posición entre los que comparten nombre
+    var campos = function (form) {
+      var vistos = {};
+      return Array.from(form.elements).filter(guardable).map(function (el) {
+        vistos[el.name] = (vistos[el.name] || 0) + 1;
+        return { el: el, id: el.name + '#' + vistos[el.name] };
+      });
+    };
+    var cambiado = function (el) {
+      if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
+      if (el.tagName === 'SELECT' && el.multiple) return Array.from(el.options).some(function (o) { return o.selected !== o.defaultSelected; });
+      if (el.tagName === 'SELECT') {
+        // Sin opción marcada en el HTML, el navegador muestra la primera habilitada: ese es su valor inicial
+        var opciones = Array.from(el.options);
+        var inicial = opciones.find(function (o) { return o.defaultSelected; }) || opciones.find(function (o) { return !o.disabled; });
+        return el.value !== (inicial ? inicial.value : '');
+      }
+      return el.value !== el.defaultValue;
+    };
+
+    // Solo se guarda lo que difiere de lo que trajo la página
+    var guardar = function (form) {
+      var datos = {};
+      campos(form).forEach(function (c) {
+        if (!cambiado(c.el)) return;
+        datos[c.id] = (c.el.type === 'checkbox' || c.el.type === 'radio') ? c.el.checked : c.el.value;
+      });
+      if (Object.keys(datos).length) almacen.setItem(clave(form), JSON.stringify(datos));
+      else almacen.removeItem(clave(form));
+    };
+
+    var avisar = function (el) {
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    var restaurar = function (form, datos) {
+      campos(form).forEach(function (c) {
+        if (!(c.id in datos)) return;
+        if (c.el.type === 'checkbox' || c.el.type === 'radio') c.el.checked = datos[c.id];
+        else c.el.value = datos[c.id];
+        avisar(c.el);
+      });
+    };
+    var descartar = function (form, aviso) {
+      almacen.removeItem(clave(form));
+      form.reset();
+      campos(form).forEach(function (c) { avisar(c.el); });
+      aviso.remove();
+    };
+    var mostrarAviso = function (form) {
+      var aviso = document.createElement('div');
+      aviso.className = 'aviso-borrador flex flex-wrap items-center justify-between gap-2 bg-yellow-100 text-yellow-900 text-sm rounded p-2 mb-3';
+      aviso.setAttribute('role', 'status');
+      var texto = document.createElement('span');
+      texto.textContent = 'Se recuperó lo que habías escrito y todavía no se guardó.';
+      var boton = document.createElement('button');
+      boton.type = 'button';
+      boton.className = 'underline font-semibold';
+      boton.textContent = 'Descartar';
+      boton.addEventListener('click', function () { descartar(form, aviso); });
+      aviso.append(texto, boton);
+      form.prepend(aviso);
+    };
+
+    var formularios = Array.from(document.querySelectorAll('form[data-borrador]'));
+
+    // Lo que se envió con éxito ya no es un borrador; si volvió con error se conserva
+    var pendiente = almacen.getItem(PREFIJO + 'enviado');
+    almacen.removeItem(PREFIJO + 'enviado');
+    if (pendiente && new URLSearchParams(location.search).has('success')) almacen.removeItem(pendiente);
+
+    formularios.forEach(function (form) {
+      var guardado = almacen.getItem(clave(form));
+      if (guardado) {
+        try { restaurar(form, JSON.parse(guardado)); mostrarAviso(form); } catch (e) { almacen.removeItem(clave(form)); }
+      }
+      form.addEventListener('input', function () { guardar(form); });
+      form.addEventListener('change', function () { guardar(form); });
+      form.addEventListener('submit', function (e) {
+        // Si otro script canceló el envío (por ejemplo un confirm), no cuenta como enviado
+        if (e.defaultPrevented) return;
+        guardar(form);
+        almacen.setItem(PREFIJO + 'enviado', clave(form));
+      });
+    });
+    // Si el servidor rechazó un dato (?error=...&campo=...), se marca ese campo para corregirlo ahí mismo.
+    // Va después de recuperar el borrador, así el campo ya tiene lo que se había escrito
+    var parametros = new URLSearchParams(location.search);
+    var campoError = parametros.get('campo') || document.body.dataset.campoError;
+    var mensajeError = parametros.get('error') || document.body.dataset.mensajeError;
+    if (campoError && mensajeError) {
+      var conCampo = Array.from(document.forms).filter(function (f) { return f.elements.namedItem(campoError); });
+      var destino = conCampo.find(function (f) { return f.dataset.borrador !== undefined && clave(f) === pendiente; }) || conCampo[0];
+      var el = destino && destino.elements.namedItem(campoError);
+      if (el && !(el instanceof RadioNodeList) && el.type !== 'hidden') {
+        var aviso = document.createElement('p');
+        aviso.id = 'error-' + campoError;
+        aviso.className = 'campo-error text-sm text-red-500 font-semibold mt-1';
+        aviso.setAttribute('role', 'alert');
+        aviso.textContent = mensajeError;
+        el.classList.add('ring-2', 'ring-red-500');
+        el.setAttribute('aria-invalid', 'true');
+        el.setAttribute('aria-describedby', aviso.id);
+        // En una fila flexible (por ejemplo la presión 120 / 80) el aviso va debajo de toda la fila
+        var fila = el.parentElement && getComputedStyle(el.parentElement).display.indexOf('flex') !== -1 ? el.parentElement : el;
+        fila.insertAdjacentElement('afterend', aviso);
+        el.scrollIntoView({ block: 'center' });
+        el.focus({ preventScroll: true });
+        // Apenas se corrige, se saca la marca
+        var corregido = function () {
+          el.classList.remove('ring-2', 'ring-red-500');
+          el.removeAttribute('aria-invalid');
+          el.removeAttribute('aria-describedby');
+          aviso.remove();
+          el.removeEventListener('input', corregido);
+          el.removeEventListener('change', corregido);
+        };
+        el.addEventListener('input', corregido);
+        el.addEventListener('change', corregido);
+      }
+    }
+
+    // Los atajos y scripts cambian valores sin eventos: al salir de la página se guarda todo
+    window.addEventListener('pagehide', function () { formularios.forEach(guardar); });
+  });
