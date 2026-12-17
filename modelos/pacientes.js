@@ -16,9 +16,9 @@ function validarContacto(body) {
   const dir = texto(direccion);
   const obra = leerObraSocial(body);
 
-  if (!TELEFONO.test(tel)) return { error: 'Teléfono inválido' };
-  if (emergencia && !TELEFONO.test(emergencia)) return { error: 'Contacto de emergencia inválido' };
-  if (dir.length > 200) return { error: 'La dirección es demasiado larga' };
+  if (!TELEFONO.test(tel)) return { error: 'Teléfono inválido', campo: 'telefono' };
+  if (emergencia && !TELEFONO.test(emergencia)) return { error: 'Contacto de emergencia inválido', campo: 'contacto_emergencia' };
+  if (dir.length > 200) return { error: 'La dirección es demasiado larga', campo: 'direccion' };
   if (obra.error) return obra;
 
   return { telefono: tel, direccion: dir || null, contactoEmergencia: emergencia || null, obraSocial: obra.valor };
@@ -171,9 +171,9 @@ function validarEdicion(body) {
   const { nombre, telefono, dni } = body;
   const datos = { nombre: texto(nombre), telefono: texto(telefono) || null, dni: texto(dni).replace(/\./g, '') || null };
 
-  if (datos.nombre.length < 2) return { error: 'El nombre es obligatorio.' };
-  if (datos.nombre.length > 100) return { error: 'El nombre admite hasta 100 caracteres.' };
-  if (datos.telefono && !TELEFONO.test(datos.telefono)) return { error: 'El teléfono debe tener entre 8 y 20 números.' };
+  if (datos.nombre.length < 2) return { error: 'El nombre es obligatorio.', campo: 'nombre' };
+  if (datos.nombre.length > 100) return { error: 'El nombre admite hasta 100 caracteres.', campo: 'nombre' };
+  if (datos.telefono && !TELEFONO.test(datos.telefono)) return { error: 'El teléfono debe tener entre 8 y 20 números.', campo: 'telefono' };
   const obra = leerObraSocial(body);
   if (obra.error) return obra;
   datos.obraSocial = obra.valor;
@@ -186,10 +186,10 @@ async function actualizarPaciente(client, pacienteId, datos) {
   const actual = await client.query('SELECT dni FROM pacientes WHERE id = $1 FOR UPDATE', [pacienteId]);
   if (!actual.rowCount) return { noExiste: true };
   if (datos.dni === actual.rows[0].dni) datos = { ...datos, dni: null };
-  if (datos.dni && !DNI.test(datos.dni)) return { error: 'El DNI debe tener 7 u 8 números.' };
+  if (datos.dni && !DNI.test(datos.dni)) return { error: 'El DNI debe tener 7 u 8 números.', campo: 'dni' };
   if (datos.dni) {
     const otro = await client.query('SELECT 1 FROM pacientes WHERE dni = $1 AND id <> $2', [datos.dni, pacienteId]);
-    if (otro.rowCount) return { error: 'Ese DNI ya está cargado en otro paciente.' };
+    if (otro.rowCount) return { error: 'Ese DNI ya está cargado en otro paciente.', campo: 'dni' };
   }
 
   await client.query(

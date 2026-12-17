@@ -1,3 +1,4 @@
+const { conCampo } = require('../utilidades/redirigir');
 const pool = require('../configuracion/conexionBD');
 const paciente = require('../modelos/pacientes');
 const { formatearFecha } = require('../utilidades/formato');
@@ -23,7 +24,7 @@ async function verPerfil(req, res, next) {
 // Solo se editan los datos de contacto; el resto del body se ignora
 async function actualizarPerfil(req, res, next) {
   const datos = paciente.validarContacto(req.body);
-  if (datos.error) return res.redirect(`/mi-perfil?error=${encodeURIComponent(datos.error)}`);
+  if (datos.error) return res.redirect(`/mi-perfil?error=${encodeURIComponent(datos.error)}${conCampo(datos.campo)}`);
 
   try {
     await paciente.actualizarContacto(pool, req.session.usuario.id, datos);

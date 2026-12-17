@@ -1,4 +1,4 @@
-//- Borradores de formularios: lo escrito y no guardado no se pierde.
+//- Borradores de formularios: lo escrito y no guardado no se pierde, y el campo rechazado por el servidor queda marcado.
 //- Cada form(data-borrador) guarda sus cambios en sessionStorage (solo esta pestaña) por usuario, página y formulario.
 //- Si al guardar el servidor vuelve con error, o si se guarda otro formulario de la misma página,
 //- lo escrito se recupera. Se borra solo cuando ese formulario se guardó bien (?success=) o al cerrar sesión.
@@ -109,6 +109,43 @@ script.
         almacen.setItem(PREFIJO + 'enviado', clave(form));
       });
     });
+    // Si el servidor rechazó un dato (?error=...&campo=...), se marca ese campo para corregirlo ahí mismo.
+    // Va después de recuperar el borrador, así el campo ya tiene lo que se había escrito
+    var parametros = new URLSearchParams(location.search);
+    var campoError = parametros.get('campo') || document.body.dataset.campoError;
+    var mensajeError = parametros.get('error') || document.body.dataset.mensajeError;
+    if (campoError && mensajeError) {
+      var conCampo = Array.from(document.forms).filter(function (f) { return f.elements.namedItem(campoError); });
+      var destino = conCampo.find(function (f) { return f.dataset.borrador !== undefined && clave(f) === pendiente; }) || conCampo[0];
+      var el = destino && destino.elements.namedItem(campoError);
+      if (el && !(el instanceof RadioNodeList) && el.type !== 'hidden') {
+        var aviso = document.createElement('p');
+        aviso.id = 'error-' + campoError;
+        aviso.className = 'campo-error text-sm text-red-500 font-semibold mt-1';
+        aviso.setAttribute('role', 'alert');
+        aviso.textContent = mensajeError;
+        el.classList.add('ring-2', 'ring-red-500');
+        el.setAttribute('aria-invalid', 'true');
+        el.setAttribute('aria-describedby', aviso.id);
+        // En una fila flexible (por ejemplo la presión 120 / 80) el aviso va debajo de toda la fila
+        var fila = el.parentElement && getComputedStyle(el.parentElement).display.indexOf('flex') !== -1 ? el.parentElement : el;
+        fila.insertAdjacentElement('afterend', aviso);
+        el.scrollIntoView({ block: 'center' });
+        el.focus({ preventScroll: true });
+        // Apenas se corrige, se saca la marca
+        var corregido = function () {
+          el.classList.remove('ring-2', 'ring-red-500');
+          el.removeAttribute('aria-invalid');
+          el.removeAttribute('aria-describedby');
+          aviso.remove();
+          el.removeEventListener('input', corregido);
+          el.removeEventListener('change', corregido);
+        };
+        el.addEventListener('input', corregido);
+        el.addEventListener('change', corregido);
+      }
+    }
+
     // Los atajos y scripts cambian valores sin eventos: al salir de la página se guarda todo
     window.addEventListener('pagehide', function () { formularios.forEach(guardar); });
   });

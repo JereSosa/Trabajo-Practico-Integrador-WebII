@@ -29,9 +29,9 @@ const VIAS = {
 function validarEstudio(body) {
   const tipo = texto(body.tipo);
   const descripcion = texto(body.descripcion);
-  if (!Object.hasOwn(TIPOS_ESTUDIO, tipo)) return { error: 'Seleccione un tipo de estudio válido.' };
-  if (!descripcion) return { error: 'La descripción del estudio es obligatoria.' };
-  if (descripcion.length > MAX_TEXTO) return { error: `La descripción es demasiado larga (máximo ${MAX_TEXTO} caracteres).` };
+  if (!Object.hasOwn(TIPOS_ESTUDIO, tipo)) return { error: 'Seleccione un tipo de estudio válido.', campo: 'tipo' };
+  if (!descripcion) return { error: 'La descripción del estudio es obligatoria.', campo: 'descripcion' };
+  if (descripcion.length > MAX_TEXTO) return { error: `La descripción es demasiado larga (máximo ${MAX_TEXTO} caracteres).`, campo: 'descripcion' };
   return { tipo, descripcion };
 }
 
@@ -44,12 +44,12 @@ function validarMedicacion(body) {
     frecuencia: texto(body.frecuencia)
   };
   if (!datos.medicamento || !datos.dosis || !datos.frecuencia) {
-    return { error: 'Medicamento, dosis y frecuencia son obligatorios.' };
+    return { error: 'Medicamento, dosis y frecuencia son obligatorios.', campo: !datos.medicamento ? 'medicamento' : !datos.dosis ? 'dosis' : 'frecuencia' };
   }
-  if (!Object.hasOwn(VIAS, datos.via)) return { error: 'Seleccione una vía de administración válida.' };
-  if (datos.medicamento.length > 120) return { error: 'El medicamento es demasiado largo (máximo 120 caracteres).' };
+  if (!Object.hasOwn(VIAS, datos.via)) return { error: 'Seleccione una vía de administración válida.', campo: 'via' };
+  if (datos.medicamento.length > 120) return { error: 'El medicamento es demasiado largo (máximo 120 caracteres).', campo: 'medicamento' };
   if (datos.dosis.length > 60 || datos.frecuencia.length > 60) {
-    return { error: 'La dosis y la frecuencia admiten hasta 60 caracteres.' };
+    return { error: 'La dosis y la frecuencia admiten hasta 60 caracteres.', campo: datos.dosis.length > 60 ? 'dosis' : 'frecuencia' };
   }
   return datos;
 }

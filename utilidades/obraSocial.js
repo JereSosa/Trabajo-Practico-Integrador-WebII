@@ -39,10 +39,11 @@ function leerObraSocial(body, { obligatoria = true } = {}) {
     return {
       error: elegida === OTRA
         ? 'Escriba el nombre de la obra social.'
-        : 'La obra social es obligatoria: elija una de la lista, "Particular" si no tiene u "Otra".'
+        : 'La obra social es obligatoria: elija una de la lista, "Particular" si no tiene u "Otra".',
+      campo: elegida === OTRA ? 'obra_social_otra' : 'obra_social'
     };
   }
-  if (valor.length > MAXIMO) return { error: `La obra social admite hasta ${MAXIMO} caracteres.` };
+  if (valor.length > MAXIMO) return { error: `La obra social admite hasta ${MAXIMO} caracteres.`, campo: 'obra_social' };
   return { valor };
 }
 

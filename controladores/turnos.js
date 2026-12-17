@@ -3,6 +3,7 @@ const pacientes = require('../modelos/pacientes');
 const turnos = require('../modelos/turnos');
 const { formatearFecha, calcularEdad } = require('../utilidades/formato');
 const { leerObraSocial } = require('../utilidades/obraSocial');
+const { conCampo } = require('../utilidades/redirigir');
 
 const ESTADOS = {
   solicitado: 'Esperando aprobación', reservado: 'Esperando al médico', pendiente: 'Confirmado', atendido: 'Atendido',
@@ -29,9 +30,9 @@ async function crear(req, res, next) {
   const pacienteId = req.session.usuario.id;
 
   const datos = turnos.validarTurno(req.body);
-  if (datos.error) return res.redirect(`/turno?error=${encodeURIComponent(datos.error)}`);
+  if (datos.error) return res.redirect(`/turno?error=${encodeURIComponent(datos.error)}${conCampo(datos.campo)}`);
   const obra = leerObraSocial(req.body);
-  if (obra.error) return res.redirect(`/turno?error=${encodeURIComponent(obra.error)}`);
+  if (obra.error) return res.redirect(`/turno?error=${encodeURIComponent(obra.error)}${conCampo(obra.campo)}`);
 
   try {
     await pool.enTransaccion(async (client) => {

@@ -21,29 +21,29 @@ function validarPaciente(body, ahora = new Date(), { obraSocialObligatoria = tru
 
   for (const [campo, max] of Object.entries(LIMITES)) {
     const valor = texto(body[campo]);
-    if (valor.length > max) return { error: `El campo ${campo.replace(/_/g, ' ')} admite hasta ${max} caracteres.` };
+    if (valor.length > max) return { error: `El campo ${campo.replace(/_/g, ' ')} admite hasta ${max} caracteres.`, campo };
     datos[campo] = valor || null;
   }
-  if (!datos.nombre) return { error: 'El nombre es obligatorio.' };
+  if (!datos.nombre) return { error: 'El nombre es obligatorio.', campo: 'nombre' };
 
   datos.dni = texto(body.dni);
-  if (!/^\d{7,8}$/.test(datos.dni)) return { error: 'El DNI debe tener 7 u 8 dígitos, sin puntos.' };
+  if (!/^\d{7,8}$/.test(datos.dni)) return { error: 'El DNI debe tener 7 u 8 dígitos, sin puntos.', campo: 'dni' };
 
   datos.sexo = texto(body.sexo);
-  if (!['M', 'F'].includes(datos.sexo)) return { error: 'Seleccione el sexo del paciente.' };
+  if (!['M', 'F'].includes(datos.sexo)) return { error: 'Seleccione el sexo del paciente.', campo: 'sexo' };
 
   const fecha = texto(body.fecha_nacimiento);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || Number.isNaN(new Date(fecha + 'T00:00:00Z').getTime())
       || new Date(fecha + 'T00:00:00Z').toISOString().slice(0, 10) !== fecha) {
-    return { error: 'La fecha de nacimiento no es válida.' };
+    return { error: 'La fecha de nacimiento no es válida.', campo: 'fecha_nacimiento' };
   }
   if (fecha > ahoraLocal(ahora).slice(0, 10) || fecha < '1900-01-01') {
-    return { error: 'La fecha de nacimiento no puede ser futura ni anterior a 1900.' };
+    return { error: 'La fecha de nacimiento no puede ser futura ni anterior a 1900.', campo: 'fecha_nacimiento' };
   }
   datos.fecha_nacimiento = fecha;
 
   const sangre = texto(body.tipo_sangre);
-  if (sangre && !TIPOS_SANGRE.includes(sangre)) return { error: 'El tipo de sangre no es válido.' };
+  if (sangre && !TIPOS_SANGRE.includes(sangre)) return { error: 'El tipo de sangre no es válido.', campo: 'tipo_sangre' };
   datos.tipo_sangre = sangre || null;
 
   const obra = leerObraSocial(body, { obligatoria: obraSocialObligatoria });
@@ -58,19 +58,19 @@ function validarAdmision(body, ahora = new Date()) {
   if (datos.error) return datos;
 
   datos.motivo = texto(body.motivo);
-  if (!datos.motivo) return { error: 'El motivo de internación es obligatorio.' };
-  if (datos.motivo.length > MAX_MOTIVO) return { error: `El motivo admite hasta ${MAX_MOTIVO} caracteres.` };
+  if (!datos.motivo) return { error: 'El motivo de internación es obligatorio.', campo: 'motivo' };
+  if (datos.motivo.length > MAX_MOTIVO) return { error: `El motivo admite hasta ${MAX_MOTIVO} caracteres.`, campo: 'motivo' };
 
   datos.origen = texto(body.origen) || 'admision';
-  if (!ORIGENES_ADMISION[datos.origen]) return { error: 'El origen de la internación no es válido.' };
+  if (!ORIGENES_ADMISION[datos.origen]) return { error: 'El origen de la internación no es válido.', campo: 'origen' };
   datos.turnoId = null;
   if (datos.origen === 'turno') {
     datos.turnoId = Number(body.turno_id);
-    if (!Number.isInteger(datos.turnoId) || datos.turnoId <= 0) return { error: 'Seleccione el turno que originó la internación.' };
+    if (!Number.isInteger(datos.turnoId) || datos.turnoId <= 0) return { error: 'Seleccione el turno que originó la internación.', campo: 'turno_id' };
   }
 
   datos.camaId = Number(body.cama_id);
-  if (!Number.isInteger(datos.camaId) || datos.camaId <= 0) return { error: 'Seleccione una cama para internar al paciente.' };
+  if (!Number.isInteger(datos.camaId) || datos.camaId <= 0) return { error: 'Seleccione una cama para internar al paciente.', campo: 'cama_id' };
   return datos;
 }
 

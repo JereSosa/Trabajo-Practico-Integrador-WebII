@@ -14,7 +14,7 @@ const MENSAJES_ADMISION = {
 };
 
 // Arma el formulario: datos precargados (del paciente o de lo enviado), orígenes posibles y camas asignables
-async function mostrarAdmision(res, { dni, valores = null, error = null, internacionActiva = null, status = 200 }) {
+async function mostrarAdmision(res, { dni, valores = null, error = null, campo = null, internacionActiva = null, status = 200 }) {
   const paciente = dni ? await admision.buscarPacientePorDni(pool, dni) : null;
   const origenes = paciente ? await admision.origenesPendientes(pool, paciente.id) : { turnos: [], derivacion: null };
 
@@ -38,7 +38,8 @@ async function mostrarAdmision(res, { dni, valores = null, error = null, interna
     camas: dni ? await modeloCamas.camasAsignables(pool, datos && datos.sexo ? datos.sexo : null) : [],
     internacionActiva,
     hoy: ahoraLocal().slice(0, 10),
-    errorForm: error
+    errorForm: error,
+    campoError: campo
   });
 }
 
@@ -58,11 +59,11 @@ async function admitir(req, res, next) {
   try {
     const datos = admision.validarAdmision(req.body);
     const dni = typeof req.body.dni === 'string' ? req.body.dni.trim() : '';
-    const volverAlFormulario = (error, internacionActiva = null) => /^\d{7,8}$/.test(dni)
-      ? mostrarAdmision(res, { dni, valores: req.body, error, internacionActiva, status: 422 })
+    const volverAlFormulario = (error, internacionActiva = null, campo = null) => /^\d{7,8}$/.test(dni)
+      ? mostrarAdmision(res, { dni, valores: req.body, error, campo, internacionActiva, status: 422 })
       : mostrarAdmision(res, { dni: '', error, status: 422 });
 
-    if (datos.error) return await volverAlFormulario(datos.error);
+    if (datos.error) return await volverAlFormulario(datos.error, null, datos.campo);
 
     let resultado;
     try {
